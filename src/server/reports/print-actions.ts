@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import * as net from "net";
 
 function fmt(n: number) {
-  return new Intl.NumberFormat("vi-VN").format(n || 0);
+  return new Intl.NumberFormat("en-US").format(n || 0);
 }
 
 // ======================== PARSE TEMPLATE CONFIG ========================
@@ -81,8 +81,8 @@ async function buildOrderContent(orderId: string, orderCfg: OrderCfg, sequence: 
     lines.push("\x1B\x61\x00");
   }
 
-  if (orderCfg.showTable) lines.push(`Ban: ${order.table.name}`);
-  if (orderCfg.showTime) lines.push(now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }));
+  if (orderCfg.showTable) lines.push(`Table: ${order.table.name}`);
+  if (orderCfg.showTime) lines.push(now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }));
   lines.push("------------------------");
 
   const foodItems = order.items.filter(i => !i.product.slug.startsWith("karaoke-"));
@@ -135,38 +135,38 @@ async function buildBillContent(orderId: string, billCfg: BillCfg): Promise<stri
   lines.push("\x1B\x61\x01");
   lines.push("\x1B\x21\x10");
   if (billCfg.header.showLogo) lines.push("🍽️");
-  lines.push((genCfg?.restaurantName || "NHÀ HÀNG").toUpperCase());
+  lines.push((genCfg?.restaurantName || "RESTAURANT").toUpperCase());
   lines.push("\x1B\x21\x00");
 
   const addrParts: string[] = [];
   if (billCfg.header.showAddress && genCfg?.address) addrParts.push(genCfg.address);
   if (billCfg.header.showPhone && genCfg?.phone) addrParts.push("📞 " + genCfg.phone);
   if (addrParts.length > 0) lines.push(addrParts.join(" - "));
-  if (billCfg.header.showTaxCode && genCfg?.taxCode) lines.push("MST: " + genCfg.taxCode);
+  if (billCfg.header.showTaxCode && genCfg?.taxCode) lines.push("Tax ID: " + genCfg.taxCode);
   if (billCfg.header.showDateTime) {
-    lines.push(now.toLocaleDateString("vi-VN") + " " + now.toLocaleTimeString("vi-VN"));
+    lines.push(now.toLocaleDateString("en-US") + " " + now.toLocaleTimeString("en-US"));
   }
 
   lines.push("\x1B\x61\x00");
   lines.push("========================================");
-  lines.push("             HOA DON BAN HANG             ");
+  lines.push("                SALES RECEIPT                ");
   lines.push("========================================");
 
   if (billCfg.body.showOrderNumber) {
-    lines.push(`So HD: #${String(order.orderNumber).padStart(4, "0")}${order.orderNumberSuffix ? "-" + order.orderNumberSuffix : ""}`);
+    lines.push(`Order #: #${String(order.orderNumber).padStart(4, "0")}${order.orderNumberSuffix ? "-" + order.orderNumberSuffix : ""}`);
   }
-  if (billCfg.body.showTable) lines.push(`Ban: ${order.table.name}`);
-  if (billCfg.body.showGuestCount) lines.push(`So khach: ${order.guestCount}`);
-  lines.push("Ngay: " + now.toLocaleDateString("vi-VN") + " " + now.toLocaleTimeString("vi-VN"));
-  if (order.user?.name) lines.push(`Thu ngan: ${order.user.name}`);
+  if (billCfg.body.showTable) lines.push(`Table: ${order.table.name}`);
+  if (billCfg.body.showGuestCount) lines.push(`Guests: ${order.guestCount}`);
+  lines.push("Date: " + now.toLocaleDateString("en-US") + " " + now.toLocaleTimeString("en-US"));
+  if (order.user?.name) lines.push(`Cashier: ${order.user.name}`);
 
   lines.push("----------------------------------------");
 
-  let colHeader = "Ten mon";
+  let colHeader = "Item";
   colHeader = colHeader.padEnd(22);
-  if (billCfg.body.showQuantity) colHeader += "SL".padStart(4);
-  if (billCfg.body.showUnitPrice) colHeader += "DG".padStart(12);
-  if (billCfg.body.showAmount) colHeader += "TT".padStart(12);
+  if (billCfg.body.showQuantity) colHeader += "Qty".padStart(4);
+  if (billCfg.body.showUnitPrice) colHeader += "Price".padStart(12);
+  if (billCfg.body.showAmount) colHeader += "Amount".padStart(12);
   lines.push(colHeader);
   lines.push("----------------------------------------");
 
@@ -189,31 +189,31 @@ async function buildBillContent(orderId: string, billCfg: BillCfg): Promise<stri
   lines.push("----------------------------------------");
 
   if (billCfg.footer.showSubtotal) {
-    lines.push(`Tien hang:`.padEnd(28) + fmt(order.subtotal).padStart(18));
+    lines.push(`Subtotal:`.padEnd(28) + fmt(order.subtotal).padStart(18));
   }
   if (billCfg.footer.showVat && order.vatAmount > 0) {
-    lines.push(`Thue VAT:`.padEnd(28) + fmt(order.vatAmount).padStart(18));
+    lines.push(`VAT:`.padEnd(28) + fmt(order.vatAmount).padStart(18));
   }
   if (order.exciseTaxAmount > 0) {
-    lines.push(`Thue TTDB:`.padEnd(28) + fmt(order.exciseTaxAmount).padStart(18));
+    lines.push(`Excise tax:`.padEnd(28) + fmt(order.exciseTaxAmount).padStart(18));
   }
   if (billCfg.footer.showDiscount && order.discountAmount > 0) {
-    lines.push(`Giam gia:`.padEnd(28) + ("-" + fmt(order.discountAmount)).padStart(18));
+    lines.push(`Discount:`.padEnd(28) + ("-" + fmt(order.discountAmount)).padStart(18));
   }
   if (billCfg.footer.showServiceCharge && order.serviceCharge > 0) {
-    lines.push(`Phi dich vu:`.padEnd(28) + fmt(order.serviceCharge).padStart(18));
+    lines.push(`Service charge:`.padEnd(28) + fmt(order.serviceCharge).padStart(18));
   }
 
   lines.push("========================================");
   if (billCfg.footer.showTotal) {
     lines.push("\x1B\x21\x10");
-    lines.push(`TONG CONG:`.padEnd(28) + fmt(order.totalAmount).padStart(18));
+    lines.push(`TOTAL:`.padEnd(28) + fmt(order.totalAmount).padStart(18));
     lines.push("\x1B\x21\x00");
   }
   lines.push("========================================");
 
   if (billCfg.footer.showPaymentMethod && order.payments.length > 0) {
-    lines.push("Thanh toan:");
+    lines.push("Payment:");
     for (const p of order.payments) {
       lines.push(`  ${p.method}: ${fmt(p.amount)}`);
     }

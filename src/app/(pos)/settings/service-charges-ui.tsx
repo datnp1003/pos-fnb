@@ -114,9 +114,9 @@ export function ServiceChargesUI({ charges, categories, areas, createServiceChar
 
   function condLabel(d: ServiceCharge) {
     switch (d.applyCondition) {
-      case "DATE_RANGE": return d.startDate ? `${new Date(d.startDate).toLocaleDateString("vi-VN")} → ${d.endDate ? new Date(d.endDate).toLocaleDateString("vi-VN") : "∞"}` : t.settings.scCondition.DATE_RANGE;
+      case "DATE_RANGE": return d.startDate ? `${new Date(d.startDate).toLocaleDateString("en-US")} → ${d.endDate ? new Date(d.endDate).toLocaleDateString("en-US") : "∞"}` : t.settings.scCondition.DATE_RANGE;
       case "HOLIDAY": return t.settings.scCondition.HOLIDAY;
-      case "MIN_ORDER": return `${t.settings.scCondition.MIN_ORDER.replace("X", Intl.NumberFormat("vi-VN").format(d.minOrderValue || 0) + "đ")}`;
+      case "MIN_ORDER": return `${t.settings.scCondition.MIN_ORDER.replace("X", Intl.NumberFormat("en-US").format(d.minOrderValue || 0) + "đ")}`;
       case "GUEST_COUNT": return `${t.settings.scCondition.GUEST_COUNT.replace("X", String(d.minGuestCount))}`;
       default: return t.settings.scAllDays;
     }
@@ -152,7 +152,7 @@ export function ServiceChargesUI({ charges, categories, areas, createServiceChar
                 <td className="px-4 py-3 font-semibold">{c.name}</td>
                 <td className="px-4 py-3"><Badge variant="outline" className="text-xs">{scTypeMap[c.type as keyof typeof scTypeMap] || c.type}</Badge></td>
                 <td className="px-4 py-3 text-right font-mono">
-                  {c.type === "PERCENTAGE" ? `${c.value}%` : c.type === "PER_GUEST" ? `${Intl.NumberFormat("vi-VN").format(c.value)}đ/${t.order.guestCount.toLowerCase()}` : `${Intl.NumberFormat("vi-VN").format(c.value)}đ`}
+                  {c.type === "PERCENTAGE" ? `${c.value}%` : c.type === "PER_GUEST" ? `${Intl.NumberFormat("en-US").format(c.value)}đ/${t.order.guestCount.toLowerCase()}` : `${Intl.NumberFormat("en-US").format(c.value)}đ`}
                 </td>
                 <td className="px-4 py-3 text-xs text-gray-500">
                   {c.scope === "AREA" ? `${t.settings.areas}: ${c.area?.name || c.areaId}` : c.scope === "CATEGORY" && c.categoryIds ? (

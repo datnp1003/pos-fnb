@@ -83,8 +83,8 @@ export async function exportInvoicesToExcel(invoices: any[], summary: any, dateF
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Invoices");
 
-  const d1 = new Date(dateFrom).toLocaleDateString("vi-VN");
-  const d2 = new Date(dateTo).toLocaleDateString("vi-VN");
+  const d1 = new Date(dateFrom).toLocaleDateString("en-US");
+  const d2 = new Date(dateTo).toLocaleDateString("en-US");
   addTitle(ws, "INVOICE REPORT");
   addSubtitle(ws, `From ${d1} to ${d2}`);
 
@@ -129,7 +129,7 @@ export async function exportInvoicesToExcel(invoices: any[], summary: any, dateF
       inv.totalAmount,
       inv.paymentMethods,
       inv.items,
-      inv.closedAt ? new Date(inv.closedAt).toLocaleDateString("vi-VN") : "",
+      inv.closedAt ? new Date(inv.closedAt).toLocaleDateString("en-US") : "",
     ], row);
     row++;
   });
@@ -144,8 +144,8 @@ export async function exportSoldItemsToExcel(items: any[], byProduct: any[], sum
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Sold Items");
 
-  const d1 = new Date(dateFrom).toLocaleDateString("vi-VN");
-  const d2 = new Date(dateTo).toLocaleDateString("vi-VN");
+  const d1 = new Date(dateFrom).toLocaleDateString("en-US");
+  const d2 = new Date(dateTo).toLocaleDateString("en-US");
   addTitle(ws, "SOLD ITEMS REPORT");
   addSubtitle(ws, `From ${d1} to ${d2}`);
 
@@ -177,7 +177,7 @@ export async function exportSoldItemsToExcel(items: any[], byProduct: any[], sum
     addDataRow(ws, [
       it.productName, it.category, it.quantity, it.unitPrice,
       it.toppings || "—", it.totalAmount, it.orderNumber, it.table,
-      it.closedAt ? new Date(it.closedAt).toLocaleDateString("vi-VN") : "",
+      it.closedAt ? new Date(it.closedAt).toLocaleDateString("en-US") : "",
     ], row);
     row++;
   });
@@ -192,8 +192,8 @@ export async function exportRevenueToExcel(days: any[], summary: any, expensesBy
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Revenue");
 
-  const d1 = new Date(dateFrom).toLocaleDateString("vi-VN");
-  const d2 = new Date(dateTo).toLocaleDateString("vi-VN");
+  const d1 = new Date(dateFrom).toLocaleDateString("en-US");
+  const d2 = new Date(dateTo).toLocaleDateString("en-US");
   addTitle(ws, "REVENUE REPORT");
   addSubtitle(ws, `From ${d1} to ${d2}`);
 
@@ -233,7 +233,7 @@ export async function exportRevenueToExcel(days: any[], summary: any, expensesBy
   addHeaderRow(ws, dayHeaders, row); row++;
   days.forEach((d) => {
     addDataRow(ws, [
-      new Date(d.date).toLocaleDateString("vi-VN"), d.orders, d.subtotal, d.vat, d.excise,
+      new Date(d.date).toLocaleDateString("en-US"), d.orders, d.subtotal, d.vat, d.excise,
       d.discount, d.service, d.revenue, d.normalCount, d.compCount,
     ], row);
     row++;
@@ -262,8 +262,8 @@ export async function exportIngredientsToExcel(stockIns: any[], stockOuts: any[]
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Ingredients");
 
-  const d1 = new Date(dateFrom).toLocaleDateString("vi-VN");
-  const d2 = new Date(dateTo).toLocaleDateString("vi-VN");
+  const d1 = new Date(dateFrom).toLocaleDateString("en-US");
+  const d2 = new Date(dateTo).toLocaleDateString("en-US");
   addTitle(ws, "INGREDIENT REPORT");
   addSubtitle(ws, `From ${d1} to ${d2}`);
 
@@ -292,7 +292,7 @@ export async function exportIngredientsToExcel(stockIns: any[], stockOuts: any[]
   addHeaderRow(ws, inHeaders, row); row++;
   stockIns.forEach((si) => {
     si.items.forEach((item: any, idx: number) => {
-      const date = new Date(si.createdAt).toLocaleDateString("vi-VN");
+      const date = new Date(si.createdAt).toLocaleDateString("en-US");
       addDataRow(ws, [
         idx === 0 ? si.code : "",
         idx === 0 ? date : "",
@@ -306,7 +306,7 @@ export async function exportIngredientsToExcel(stockIns: any[], stockOuts: any[]
       row++;
     });
     if (si.items.length === 0) {
-      addDataRow(ws, [si.code, new Date(si.createdAt).toLocaleDateString("vi-VN"), si.supplier || "—", "(no items)", 0, 0, 0, si.user?.name || "—"], row);
+      addDataRow(ws, [si.code, new Date(si.createdAt).toLocaleDateString("en-US"), si.supplier || "—", "(no items)", 0, 0, 0, si.user?.name || "—"], row);
       row++;
     }
   });
@@ -319,7 +319,7 @@ export async function exportIngredientsToExcel(stockIns: any[], stockOuts: any[]
   stockOuts.forEach((so) => {
     const layers = so.batches?.map((b: any) => `${b.quantity} @ ${fmt(b.unitCost)} (${b.batch?.batchCode || "batch"})`).join("; ") || "";
     addDataRow(ws, [
-      new Date(so.createdAt).toLocaleDateString("vi-VN"),
+      new Date(so.createdAt).toLocaleDateString("en-US"),
       so.ingredient?.name || "—",
       so.quantity,
       so.reason,
@@ -362,7 +362,7 @@ export async function exportWarehouseToExcel(ingredients: any[], summary: any, l
   const ws = wb.addWorksheet("Warehouse");
 
   addTitle(ws, "WAREHOUSE REPORT");
-  addSubtitle(ws, `Updated: ${new Date().toLocaleDateString("vi-VN")} ${new Date().toLocaleTimeString("vi-VN")}`);
+  addSubtitle(ws, `Updated: ${new Date().toLocaleDateString("en-US")} ${new Date().toLocaleTimeString("en-US")}`);
 
   let row = 4;
   addSection(ws, "📊 WAREHOUSE OVERVIEW", row, 1); row++;
@@ -410,7 +410,7 @@ export async function exportWarehouseToExcel(ingredients: any[], summary: any, l
       addDataRow(ws, [
         b.ingredient?.name || "—",
         b.batchCode || b.stockInItem?.stockIn?.code || "—",
-        new Date(b.receivedAt).toLocaleDateString("vi-VN"),
+        new Date(b.receivedAt).toLocaleDateString("en-US"),
         b.stockInItem?.stockIn?.supplier || "—",
         b.remainingQuantity,
         b.ingredient?.baseUnit || "",

@@ -23,7 +23,7 @@ type Props = {
   deleteKP: (id: string) => Promise<any>;
 };
 
-const fmt = (v: number) => new Intl.NumberFormat("vi-VN").format(v);
+const fmt = (v: number) => new Intl.NumberFormat("en-US").format(v);
 
 export function KaraokePricingManager({ pricings, areas, createKP, updateKP, deleteKP }: Props) {
   const { t } = useI18n();

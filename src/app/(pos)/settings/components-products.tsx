@@ -145,7 +145,7 @@ export function ProductsManager({
 
   function handleDelete(id: string) { start(async () => { await deleteProduct(id); toast.success(t.common.success); }); }
 
-  function fmtPrice(v: number) { return new Intl.NumberFormat("vi-VN").format(v || 0); }
+  function fmtPrice(v: number) { return new Intl.NumberFormat("en-US").format(v || 0); }
 
   return (
     <>
@@ -461,7 +461,7 @@ function ToppingLinkDialog({
                     <div className="flex flex-wrap gap-1 mt-1.5">
                       {g.toppings.map(t => (
                         <span key={t.id} className="inline-flex text-[11px] bg-white border border-gray-200 rounded-md px-2 py-0.5 text-gray-500">
-                          {t.name}{t.price > 0 ? <span className="text-gray-400 ml-1">+{t.price.toLocaleString()}đ</span> : null}
+                          {t.name}{t.price > 0 ? <span className="text-gray-400 ml-1">+{t.price.toLocaleString("en-US")}đ</span> : null}
                         </span>
                       ))}
                     </div>

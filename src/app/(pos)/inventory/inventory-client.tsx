@@ -15,17 +15,18 @@ import { Package, AlertTriangle, Plus, Trash2, X, FileText, RefreshCw, Store } f
 
 type Ingredient = Awaited<ReturnType<typeof getInventoryStatus>>[0];
 type StockIn = Awaited<ReturnType<typeof getStockIns>>[0];
+type StockOut = Awaited<ReturnType<typeof getStockOuts>>[number];
 type IngredientBasic = Awaited<ReturnType<typeof getIngredients>>[0];
 type Supplier = { id: string; name: string; contact: string | null; phone: string | null; email: string | null; address: string | null; note: string | null };
 
 type StockInItem = { ingredientId: string; ingredientName: string; quantity: string; unitPrice: string; purchaseUnit: string; baseUnit: string };
 
-function fmt(n: number) { return new Intl.NumberFormat("vi-VN").format(n || 0); }
+function fmt(n: number) { return new Intl.NumberFormat("en-US").format(n || 0); }
 
 export function InventoryClient({
   ingredients, stockIns, stockOuts, lowStock, allIngredients, suppliers
 }: {
-  ingredients: Ingredient[]; stockIns: StockIn[]; stockOuts: any[]; lowStock: Awaited<ReturnType<typeof getLowStockIngredients>>; allIngredients: IngredientBasic[]; suppliers: Supplier[];
+  ingredients: Ingredient[]; stockIns: StockIn[]; stockOuts: StockOut[]; lowStock: Awaited<ReturnType<typeof getLowStockIngredients>>; allIngredients: IngredientBasic[]; suppliers: Supplier[];
 }) {
   const { t } = useI18n();
   const { isMobile } = useDeviceInfo();
@@ -37,14 +38,19 @@ export function InventoryClient({
   const [note, setNote] = useState("");
   const [loadingItems, setLoadingItems] = useState(false);
 
-  // When supplier changes, auto-fill from last stock-in
-  useEffect(() => {
-    if (!supplierId) { setItems([]); return; }
-    const sup = suppliers.find(s => s.id === supplierId);
-    setSupplierName(sup?.name || "");
+  function handleSupplierChange(value: string) {
+    const supplier = suppliers.find(s => s.id === value);
+    setSupplierId(value);
+    setSupplierName(supplier?.name ?? "");
+    setItems([]);
+    setLoadingItems(Boolean(value));
+  }
 
-    setLoadingItems(true);
+  useEffect(() => {
+    if (!supplierId) return;
+    let active = true;
     getLastStockInBySupplier(supplierId).then(data => {
+      if (!active) return;
       if (data.length > 0) {
         setItems(data.map(d => ({
           ingredientId: d.ingredientId,
@@ -57,8 +63,15 @@ export function InventoryClient({
       } else {
         setItems([]);
       }
-    }).catch(() => setItems([])).finally(() => setLoadingItems(false));
-  }, [supplierId, suppliers]);
+    }).catch(error => {
+      if (!active) return;
+      console.error("Failed to load the supplier's previous stock-in", error);
+      toast.error(t.common.error);
+    }).finally(() => {
+      if (active) setLoadingItems(false);
+    });
+    return () => { active = false; };
+  }, [supplierId, t.common.error]);
 
   function addEmptyRow() {
     setItems(p => [...p, { ingredientId: "", ingredientName: "", quantity: "", unitPrice: "", purchaseUnit: "", baseUnit: "" }]);
@@ -118,12 +131,12 @@ export function InventoryClient({
         </TabsContent>
         <TabsContent value="in" className="mt-4">
           <div className={`section-amber overflow-hidden ${isMobile ? "p-3" : "p-5"}`}><table className={`w-full text-sm ${isMobile ? "" : "text-sm"}`}><thead><tr className="bg-gray-50 border-b border-gray-200"><th className={`${isMobile ? "p-2.5" : "p-4"} text-left`}>{t.inventory.code}</th><th className={`${isMobile ? "p-2.5" : "p-4"} text-left`}>{t.inventory.date}</th><th className={`${isMobile ? "p-2.5" : "p-4"} text-left`}>{t.inventory.supplier}</th><th className={`${isMobile ? "p-2.5" : "p-4"} text-center`}>{t.inventory.items}</th><th className={`${isMobile ? "p-2.5" : "p-4"} text-right`}>{t.inventory.totalAmount}</th><th className={`${isMobile ? "p-2.5" : "p-4"} text-left`}>{t.inventory.staff}</th></tr></thead>
-            <tbody>{stockIns.map(si => (<tr key={si.id} className="border-b border-gray-100 hover:bg-amber-50/30"><td className={`${isMobile ? "p-2.5" : "p-4"} font-mono text-xs text-amber-700 font-semibold`}>{si.code}</td><td className={`${isMobile ? "p-2.5" : "p-4"} font-semibold text-xs`}>{new Date(si.createdAt).toLocaleDateString("vi-VN")}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-xs`}>{si.supplier || "—"}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-center text-xs`}>{si.items.length}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-right font-mono font-bold text-xs`}>{fmt(si.totalAmount)}đ</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-xs`}>{si.user.name}</td></tr>))}</tbody></table>
+            <tbody>{stockIns.map(si => (<tr key={si.id} className="border-b border-gray-100 hover:bg-amber-50/30"><td className={`${isMobile ? "p-2.5" : "p-4"} font-mono text-xs text-amber-700 font-semibold`}>{si.code}</td><td className={`${isMobile ? "p-2.5" : "p-4"} font-semibold text-xs`}>{new Date(si.createdAt).toLocaleDateString("en-US")}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-xs`}>{si.supplier || "—"}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-center text-xs`}>{si.items.length}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-right font-mono font-bold text-xs`}>{fmt(si.totalAmount)}đ</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-xs`}>{si.user.name}</td></tr>))}</tbody></table>
             {stockIns.length === 0 && <p className="text-center text-gray-400 py-12">{t.reports.noData} {t.inventory.noStockIns}</p>}</div>
         </TabsContent>
         <TabsContent value="out" className="mt-4">
           <div className={`section-amber overflow-hidden ${isMobile ? "p-3" : "p-5"}`}><table className="w-full text-sm"><thead><tr className="bg-gray-50 border-b border-gray-200"><th className={`${isMobile ? "p-2.5" : "p-4"} text-left`}>{t.inventory.date}</th><th className={`${isMobile ? "p-2.5" : "p-4"} text-left`}>{t.inventory.ingredient}</th><th className={`${isMobile ? "p-2.5" : "p-4"} text-right`}>SL</th><th className={`${isMobile ? "p-2.5" : "p-4"} text-left`}>{t.inventory.reason}</th><th className={`${isMobile ? "p-2.5" : "p-4"} text-left`}>{t.inventory.staff}</th></tr></thead>
-            <tbody>{stockOuts.map(so => (<tr key={so.id} className="border-b border-gray-100"><td className={`${isMobile ? "p-2.5" : "p-4"} font-semibold text-xs`}>{new Date(so.createdAt).toLocaleDateString("vi-VN")}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-xs`}>{so.ingredient?.name}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-right font-mono text-xs`}>{so.quantity}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-xs`}><span className="inline-flex text-xs bg-gray-100 rounded-lg px-2.5 py-1 font-medium">{so.reason}</span></td><td className={`${isMobile ? "p-2.5" : "p-4"} text-xs`}>{so.user?.name}</td></tr>))}</tbody></table>
+            <tbody>{stockOuts.map(so => (<tr key={so.id} className="border-b border-gray-100"><td className={`${isMobile ? "p-2.5" : "p-4"} font-semibold text-xs`}>{new Date(so.createdAt).toLocaleDateString("en-US")}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-xs`}>{so.ingredient?.name}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-right font-mono text-xs`}>{so.quantity}</td><td className={`${isMobile ? "p-2.5" : "p-4"} text-xs`}><span className="inline-flex text-xs bg-gray-100 rounded-lg px-2.5 py-1 font-medium">{so.reason}</span></td><td className={`${isMobile ? "p-2.5" : "p-4"} text-xs`}>{so.user?.name}</td></tr>))}</tbody></table>
             {stockOuts.length === 0 && <p className="text-center text-gray-400 py-12">{t.reports.noData} {t.inventory.noStockOuts}</p>}</div>
         </TabsContent>
       </Tabs>
@@ -132,13 +145,13 @@ export function InventoryClient({
         items={items}
         setItems={setItems}
         supplierId={supplierId}
-        setSupplierId={setSupplierId}
         note={note}
         setNote={setNote}
         pending={pending}
         loadingItems={loadingItems}
         suppliers={suppliers}
         allIngredients={allIngredients}
+        onSupplierChange={handleSupplierChange}
         onClose={() => setOpen(false)}
         onSubmit={submit}
         addEmptyRow={addEmptyRow}
@@ -170,11 +183,6 @@ function SortableStockTable({ ingredients, isMobile }: { ingredients: Ingredient
     return sortDir === "asc" ? cmp : -cmp;
   });
 
-  const SortArrow = ({ field }: { field: "name" | "stock" | "unit" }) => {
-    if (sortField !== field) return <span className="ml-1 text-gray-300">↕</span>;
-    return <span className="ml-1 text-amber-500">{sortDir === "asc" ? "↑" : "↓"}</span>;
-  };
-
   if (ingredients.length === 0) {
     return <p className="text-center text-gray-400 py-12">{t.settings.noData}</p>;
   }
@@ -184,15 +192,15 @@ function SortableStockTable({ ingredients, isMobile }: { ingredients: Ingredient
       <thead>
         <tr className="bg-gray-50 border-b border-gray-200">
           <th className="text-left p-3 font-semibold cursor-pointer select-none hover:bg-gray-100 transition-colors" onClick={() => toggleSort("name")}>
-            {t.settings.name}<SortArrow field="name" />
+            {t.settings.name}<SortArrow field="name" sortField={sortField} sortDir={sortDir} />
           </th>
           {!isMobile && (
             <th className="text-left p-3 cursor-pointer select-none hover:bg-gray-100 transition-colors" onClick={() => toggleSort("unit")}>
-              {t.inventory.baseUnit}<SortArrow field="unit" />
+              {t.inventory.baseUnit}<SortArrow field="unit" sortField={sortField} sortDir={sortDir} />
             </th>
           )}
           <th className={`text-right p-3 font-semibold cursor-pointer select-none hover:bg-gray-100 transition-colors ${isMobile ? "pr-4" : ""}`} onClick={() => toggleSort("stock")}>
-            {t.inventory.currentStock}<SortArrow field="stock" />
+            {t.inventory.currentStock}<SortArrow field="stock" sortField={sortField} sortDir={sortDir} />
           </th>
         </tr>
       </thead>
@@ -211,14 +219,23 @@ function SortableStockTable({ ingredients, isMobile }: { ingredients: Ingredient
   );
 }
 
+function SortArrow({ field, sortField, sortDir }: {
+  field: "name" | "stock" | "unit";
+  sortField: "name" | "stock" | "unit";
+  sortDir: "asc" | "desc";
+}) {
+  if (sortField !== field) return <span className="ml-1 text-gray-300">↕</span>;
+  return <span className="ml-1 text-amber-500">{sortDir === "asc" ? "↑" : "↓"}</span>;
+}
+
 // ===== FULL-WIDTH SLIDE-OVER STOCK-IN PANEL =====
 function StockInPanel({
-  items, setItems, supplierId, setSupplierId, note, setNote, pending, loadingItems, suppliers, allIngredients, onClose, onSubmit, addEmptyRow
+  items, setItems, supplierId, onSupplierChange, note, setNote, pending, loadingItems, suppliers, allIngredients, onClose, onSubmit, addEmptyRow
 }: {
   items: StockInItem[];
   setItems: React.Dispatch<React.SetStateAction<StockInItem[]>>;
   supplierId: string;
-  setSupplierId: (v: string) => void;
+  onSupplierChange: (v: string) => void;
   note: string;
   setNote: (v: string) => void;
   pending: boolean;
@@ -268,7 +285,7 @@ function StockInPanel({
         <div className={`shrink-0 border-b border-gray-100 bg-white gap-4 ${isMobile ? "px-4 py-3 grid grid-cols-1" : "px-8 py-4 grid grid-cols-1 md:grid-cols-2"}`}>
           <div className="space-y-1">
             <Label className="text-xs text-gray-500 uppercase tracking-wider">{t.inventory.supplier}</Label>
-            <Select value={supplierId} onValueChange={v => setSupplierId(v ?? "")}>
+            <Select value={supplierId} onValueChange={v => onSupplierChange(v ?? "")}>
               <SelectTrigger className="h-11 rounded-lg">
                 <SelectValue placeholder={t.inventory.selectSupplier}>{suppliers.find(s => s.id === supplierId)?.name}</SelectValue>
               </SelectTrigger>
@@ -286,7 +303,7 @@ function StockInPanel({
             {supplierId && (
               <p className="text-xs text-amber-600 flex items-center gap-1 mt-1">
                 <RefreshCw className="h-3 w-3" />
-                {isMobile ? "Đã tự điền từ lần nhập gần nhất" : "Đã điền danh sách nguyên liệu từ lần nhập gần nhất"}
+                {isMobile ? "Auto-filled from the last stock-in" : "Ingredient list auto-filled from the last stock-in"}
               </p>
             )}
           </div>
@@ -300,7 +317,7 @@ function StockInPanel({
         <div className={`flex-1 overflow-y-auto ${isMobile ? "px-2 py-3" : "px-8 py-4"}`}>
           <div className="flex items-center justify-between mb-3">
             <Label className={`font-semibold text-gray-700 ${isMobile ? "text-xs" : "text-sm"}`}>
-              Danh sách nguyên liệu ({items.length})
+              Ingredients ({items.length})
               {loadingItems && <span className="ml-2 text-amber-500 font-normal animate-pulse">{t.common.loading}</span>}
             </Label>
             <button onClick={addEmptyRow} className="h-9 px-3 text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 transition-colors touch-manipulation">

@@ -315,7 +315,7 @@ async function main() {
       isActive: true,
     },
   });
-  console.log("✅ Service Charges (Phí phục vụ 5% + Phụ thu Tết 5k)");
+  console.log("✅ Service Charges (5% service fee + 5k holiday surcharge)");
 
   // ========== HOLIDAYS ==========
   const holidays = [
@@ -334,17 +334,17 @@ async function main() {
   for (const h of holidays) {
     await db.holiday.upsert({ where: { date: new Date(h.date) }, update: {}, create: { ...h, date: new Date(h.date) } });
   }
-  console.log("✅ Holidays (11 ngày lễ)");
+  console.log("✅ Holidays (11)");
 
   // ========== SUMMARY ==========
   console.log("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-  console.log("🎉 Seed hoàn tất!");
+  console.log("🎉 Seeding complete!");
   console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
   console.log("   👤 admin / admin123");
-  console.log(`   🍽️  ${products.length} món ăn`);
-  console.log(`   📦  ${ingredients.length} nguyên liệu`);
-  console.log(`   📋  ${recipeData.length} định lượng món`);
-  console.log(`   🏠  5 khu vực, 29 bàn`);
+  console.log(`   🍽️  ${products.length} dishes`);
+  console.log(`   📦  ${ingredients.length} ingredients`);
+  console.log(`   📋  ${recipeData.length} recipes`);
+  console.log(`   🏠  5 areas, 29 tables`);
   console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 }
 

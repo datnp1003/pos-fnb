@@ -119,7 +119,7 @@ export function DiscountsUI({ discounts, categories, createDiscount, updateDisco
                   <Badge variant="outline" className="text-xs">{d.type === "PERCENTAGE" ? "%" : d.type === "FIXED" ? "đ" : "XY"}</Badge>
                 </td>
                 <td className="px-4 py-3 text-right font-mono">
-                  {d.type === "PERCENTAGE" ? `${d.value}%` : `${Intl.NumberFormat("vi-VN").format(d.value)}đ`}
+                  {d.type === "PERCENTAGE" ? `${d.value}%` : `${Intl.NumberFormat("en-US").format(d.value)}đ`}
                 </td>
                 <td className="px-4 py-3 text-gray-500 text-xs">
                   {d.scope === "CATEGORY" && d.categoryIds ? (
@@ -129,7 +129,7 @@ export function DiscountsUI({ discounts, categories, createDiscount, updateDisco
                   ) : t.settings.allItems}
                 </td>
                 <td className="px-4 py-3 text-xs text-gray-500">
-                  {d.startDate ? `${new Date(d.startDate).toLocaleDateString("vi-VN")} → ${d.endDate ? new Date(d.endDate).toLocaleDateString("vi-VN") : "∞"}` : t.settings.discountUnlimited}
+                  {d.startDate ? `${new Date(d.startDate).toLocaleDateString("en-US")} → ${d.endDate ? new Date(d.endDate).toLocaleDateString("en-US") : "∞"}` : t.settings.discountUnlimited}
                   {d.happyHourStart && <span className="block">🍸 {d.happyHourStart}–{d.happyHourEnd}</span>}
                 </td>
                 <td className="px-4 py-3 text-center">{d.isActive ? <Badge className="bg-emerald-50 text-emerald-700 text-xs">ON</Badge> : <Badge variant="secondary" className="text-xs">OFF</Badge>}</td>
