@@ -1,5 +1,6 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import * as net from "net";
@@ -49,7 +50,7 @@ function parseTplConfig(raw: string): { order: OrderCfg; bill: BillCfg } {
   return { order: defaultOrderCfg, bill: defaultBillCfg };
 }
 
-// ======================== BUILD ORDER TICKET CONTENT (ĐƠN GIẢN: STT + Bàn + Món x SL) ========================
+// ======================== BUILD SIMPLE ORDER TICKET CONTENT ========================
 
 async function buildOrderContent(orderId: string, orderCfg: OrderCfg, sequence: number): Promise<string> {
   const order = await db.order.findUnique({
@@ -356,7 +357,7 @@ export async function createPrintJob(params: {
 // ======================== GET PRINT JOBS ========================
 
 export async function getPrintJobs(date?: string, type?: string) {
-  const where: any = {};
+  const where: Prisma.PrintJobWhereInput = {};
   if (date) {
     const start = new Date(date);
     start.setHours(0, 0, 0, 0);

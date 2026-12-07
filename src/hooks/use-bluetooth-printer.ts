@@ -3,10 +3,25 @@
 import { useI18n } from "@/i18n/context";
 import { useState, useEffect, useCallback, useRef } from "react";
 
-// Web Bluetooth types for browser-only
-type BTDevice = any;
-type BTServer = any;
-type BTChar = any;
+type BTCharacteristic = {
+  writeValueWithoutResponse(value: BufferSource): Promise<void>;
+};
+type BTService = {
+  getCharacteristic(characteristic: string): Promise<BTCharacteristic>;
+};
+type BTServer = {
+  connect(): Promise<BTServer>;
+  getPrimaryService(service: string): Promise<BTService>;
+  disconnect(): void;
+};
+type BTDevice = {
+  gatt: BTServer | null;
+  addEventListener(type: "gattserverdisconnected", listener: () => void): void;
+};
+type BluetoothApi = {
+  requestDevice(options: { acceptAllDevices: true; optionalServices: string[] }): Promise<BTDevice>;
+};
+type NavigatorWithBluetooth = Navigator & { bluetooth?: BluetoothApi };
 
 const SPP_SERVICE = "00001101-0000-1000-8000-00805f9b34fb";
 
@@ -19,108 +34,110 @@ interface BluetoothPrinterState {
 
 let cachedDevice: BTDevice | null = null;
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function hasErrorName(error: unknown, name: string): boolean {
+  return typeof error === "object" && error !== null && "name" in error && error.name === name;
+}
+
 export function useBluetoothPrinter() {
-    const { t } = useI18n();
-const [state, setState] = useState<BluetoothPrinterState>({
+  const { t } = useI18n();
+  const [state, setState] = useState<BluetoothPrinterState>({
     device: cachedDevice,
     connected: false,
     connecting: false,
     error: null,
   });
   const serverRef = useRef<BTServer | null>(null);
-  const charRef = useRef<BTChar | null>(null);
+  const charRef = useRef<BTCharacteristic | null>(null);
 
-  useEffect(() => {
-    if (!cachedDevice) return;
-    reconnect(cachedDevice);
-  }, []);
-
-  async function reconnect(device: BTDevice) {
-    if (!device.gatt) return;
-    setState(s => ({ ...s, connecting: true, error: null }));
-    try {
-      const server = await device.gatt.connect();
-      const service = await server.getPrimaryService(SPP_SERVICE);
-      const char = await service.getCharacteristic(SPP_SERVICE);
-      serverRef.current = server;
-      charRef.current = char;
-      setState({ device, connected: true, connecting: false, error: null });
-    } catch (e: any) {
-      setState({ device, connected: false, connecting: false, error: e.message });
-    }
-  }
-
-  const connect = useCallback(async () => {
-    const nav = navigator as any;
-    if (!nav.bluetooth) {
-      setState(s => ({ ...s, error: t.settings.bluetoothNotSupported }));
+  const reconnect = useCallback(async (device: BTDevice) => {
+    const gatt = device.gatt;
+    if (!gatt) {
+      setState({ device, connected: false, connecting: false, error: t.settings.bluetoothNotSupported });
       return;
     }
 
-    setState(s => ({ ...s, connecting: true, error: null }));
-
+    setState(current => ({ ...current, connecting: true, error: null }));
     try {
-      const device = await nav.bluetooth.requestDevice({
+      const server = await gatt.connect();
+      const service = await server.getPrimaryService(SPP_SERVICE);
+      const characteristic = await service.getCharacteristic(SPP_SERVICE);
+      serverRef.current = server;
+      charRef.current = characteristic;
+      setState({ device, connected: true, connecting: false, error: null });
+    } catch (error) {
+      setState({ device, connected: false, connecting: false, error: errorMessage(error) });
+    }
+  }, [t.settings.bluetoothNotSupported]);
+
+  useEffect(() => {
+    if (cachedDevice) void reconnect(cachedDevice);
+  }, [reconnect]);
+
+  const connect = useCallback(async () => {
+    const bluetooth = (navigator as NavigatorWithBluetooth).bluetooth;
+    if (!bluetooth) {
+      setState(current => ({ ...current, error: t.settings.bluetoothNotSupported }));
+      return;
+    }
+
+    setState(current => ({ ...current, connecting: true, error: null }));
+    try {
+      const device = await bluetooth.requestDevice({
         acceptAllDevices: true,
         optionalServices: [SPP_SERVICE],
       });
 
       cachedDevice = device;
       device.addEventListener("gattserverdisconnected", () => {
-        setState(s => ({ ...s, connected: false }));
+        setState(current => ({ ...current, connected: false }));
         serverRef.current = null;
         charRef.current = null;
       });
 
-      const server = await device.gatt.connect();
-      const service = await server.getPrimaryService(SPP_SERVICE);
-      const char = await service.getCharacteristic(SPP_SERVICE);
-
-      serverRef.current = server;
-      charRef.current = char;
-      setState({ device, connected: true, connecting: false, error: null });
-    } catch (e: any) {
-      if (e.name !== "NotFoundError") {
-        setState(s => ({ ...s, connecting: false, error: e.message }));
+      await reconnect(device);
+    } catch (error) {
+      if (hasErrorName(error, "NotFoundError")) {
+        setState(current => ({ ...current, connecting: false, error: null }));
       } else {
-        setState(s => ({ ...s, connecting: false, error: null }));
+        setState(current => ({ ...current, connecting: false, error: errorMessage(error) }));
       }
     }
-  }, []);
+  }, [reconnect, t.settings.bluetoothNotSupported]);
 
   const print = useCallback(async (text: string): Promise<boolean> => {
-    if (!charRef.current) {
-      if (cachedDevice?.gatt) {
-        try { await reconnect(cachedDevice); } catch {}
-      }
-      if (!charRef.current) {
-        setState(s => ({ ...s, error: t.settings.bluetoothNotConnected }));
-        return false;
-      }
+    if (!charRef.current && cachedDevice?.gatt) {
+      await reconnect(cachedDevice);
+    }
+
+    const characteristic = charRef.current;
+    if (!characteristic) {
+      setState(current => ({ ...current, error: t.settings.bluetoothNotConnected }));
+      return false;
     }
 
     try {
-      const encoder = new TextEncoder();
-      const data = encoder.encode(text);
-      const CHUNK = 200;
-      for (let i = 0; i < data.length; i += CHUNK) {
-        await charRef.current.writeValueWithoutResponse(data.slice(i, i + CHUNK));
+      const data = new TextEncoder().encode(text);
+      const chunkSize = 200;
+      for (let index = 0; index < data.length; index += chunkSize) {
+        await characteristic.writeValueWithoutResponse(data.slice(index, index + chunkSize));
       }
       return true;
-    } catch (e: any) {
-      setState(s => ({ ...s, error: t.settings.bluetoothPrintError + e.message }));
+    } catch (error) {
+      setState(current => ({ ...current, error: t.settings.bluetoothPrintError + errorMessage(error) }));
       return false;
     }
-  }, []);
+  }, [reconnect, t.settings.bluetoothNotConnected, t.settings.bluetoothPrintError]);
 
   const disconnect = useCallback(() => {
-    if (serverRef.current) {
-      serverRef.current.disconnect();
-      serverRef.current = null;
-      charRef.current = null;
-      cachedDevice = null;
-      setState({ device: null, connected: false, connecting: false, error: null });
-    }
+    serverRef.current?.disconnect();
+    serverRef.current = null;
+    charRef.current = null;
+    cachedDevice = null;
+    setState({ device: null, connected: false, connecting: false, error: null });
   }, []);
 
   return { ...state, connect, print, disconnect };

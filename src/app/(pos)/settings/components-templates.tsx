@@ -400,7 +400,7 @@ function BillPreview({ config, width, name, t }: { config: BillConfig; width: nu
     <div style={{ width: maxW }} className="bg-white shadow-md rounded-none p-3 font-mono text-[10px] leading-relaxed text-black">
       {config.header.showLogo && <div className="text-center mb-1 text-sm">🍽️</div>}
       <div className="text-center font-bold text-[12px] mb-0.5">{name || t.settings.restaurantName.toUpperCase()}</div>
-      {config.header.showAddress && <div className="text-center text-[8px] text-gray-600">123 Nguyễn Huệ, Q.1, TP.HCM</div>}
+      {config.header.showAddress && <div className="text-center text-[8px] text-gray-600">123 Market Street, Suite 1</div>}
       {config.header.showPhone && <div className="text-center text-[8px] text-gray-600">📞 0909 123 456</div>}
       {config.header.showTaxCode && <div className="text-center text-[8px] text-gray-600">{t.settings.taxCode}: 0312345678</div>}
       {config.header.showDateTime && <div className="text-center text-[8px] text-gray-600 mb-1">{new Date().toLocaleDateString("en-US")} {new Date().toLocaleTimeString("en-US")}</div>}
@@ -449,7 +449,7 @@ function BillPreview({ config, width, name, t }: { config: BillConfig; width: nu
         </>
       )}
       {config.footer.showPaymentMethod && <div className="flex justify-between mt-1"><span>{t.reports.paymentMethods}:</span><span>{t.order.cash}</span></div>}
-      {config.footer.showCashier && <div className="text-[8px] text-gray-500 mt-0.5">{t.printTemplate.showCashier}: Nguyễn Văn A</div>}
+      {config.footer.showCashier && <div className="text-[8px] text-gray-500 mt-0.5">{t.printTemplate.showCashier}: Alex Morgan</div>}
       {config.footer.thankYou && (
         <>
           <div className="border-t border-dashed border-gray-300 my-1" />

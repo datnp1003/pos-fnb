@@ -2,6 +2,13 @@
 
 import ExcelJS from "exceljs";
 
+type ReportActions = typeof import("./actions");
+type InvoiceReport = Awaited<ReturnType<ReportActions["getInvoiceReport"]>>;
+type SoldItemsReport = Awaited<ReturnType<ReportActions["getSoldItemsReport"]>>;
+type RevenueReport = Awaited<ReturnType<ReportActions["getRevenueReport"]>>;
+type IngredientReport = Awaited<ReturnType<ReportActions["getIngredientReport"]>>;
+type WarehouseReport = Awaited<ReturnType<ReportActions["getWarehouseReport"]>>;
+
 function fmt(n: number) {
   return new Intl.NumberFormat("en-US").format(n || 0);
 }
@@ -79,7 +86,7 @@ function colWidths(ws: ExcelJS.Worksheet, widths: number[]) {
 
 // ======================== EXPORT FUNCTIONS ========================
 
-export async function exportInvoicesToExcel(invoices: any[], summary: any, dateFrom: string, dateTo: string) {
+export async function exportInvoicesToExcel(invoices: InvoiceReport["orders"], summary: InvoiceReport["summary"], dateFrom: string, dateTo: string) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Invoices");
 
@@ -140,7 +147,7 @@ export async function exportInvoicesToExcel(invoices: any[], summary: any, dateF
   return buf;
 }
 
-export async function exportSoldItemsToExcel(items: any[], byProduct: any[], summary: any, dateFrom: string, dateTo: string) {
+export async function exportSoldItemsToExcel(items: SoldItemsReport["items"], byProduct: SoldItemsReport["byProduct"], summary: SoldItemsReport["summary"], dateFrom: string, dateTo: string) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Sold Items");
 
@@ -188,7 +195,7 @@ export async function exportSoldItemsToExcel(items: any[], byProduct: any[], sum
   return buf;
 }
 
-export async function exportRevenueToExcel(days: any[], summary: any, expensesByCategory: any, incomeByCategory: any, dateFrom: string, dateTo: string) {
+export async function exportRevenueToExcel(days: RevenueReport["days"], summary: RevenueReport["summary"], expensesByCategory: RevenueReport["expensesByCategory"], incomeByCategory: RevenueReport["incomeByCategory"], dateFrom: string, dateTo: string) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Revenue");
 
@@ -229,7 +236,7 @@ export async function exportRevenueToExcel(days: any[], summary: any, expensesBy
 
   // Daily breakdown
   addSection(ws, "📅 DAILY REVENUE", row, 1); row++;
-  const dayHeaders = ["Ngày", "Số HĐ", "Tiền hàng", "VAT", "TTĐB", "Giảm giá", "Phí DV", "Doanh thu", "Normal", "Complimentary"];
+  const dayHeaders = ["Date", "Orders", "Subtotal", "VAT", "Excise Tax", "Discount", "Service Charge", "Revenue", "Normal", "Complimentary"];
   addHeaderRow(ws, dayHeaders, row); row++;
   days.forEach((d) => {
     addDataRow(ws, [
@@ -258,7 +265,7 @@ export async function exportRevenueToExcel(days: any[], summary: any, expensesBy
   return buf;
 }
 
-export async function exportIngredientsToExcel(stockIns: any[], stockOuts: any[], stockInSummary: any, stockOutSummary: any, ingredients: any[], dateFrom: string, dateTo: string) {
+export async function exportIngredientsToExcel(stockIns: IngredientReport["stockIns"], stockOuts: IngredientReport["stockOuts"], stockInSummary: IngredientReport["stockInSummary"], stockOutSummary: IngredientReport["stockOutSummary"], ingredients: IngredientReport["ingredients"], dateFrom: string, dateTo: string) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Ingredients");
 
@@ -291,7 +298,7 @@ export async function exportIngredientsToExcel(stockIns: any[], stockOuts: any[]
   const inHeaders = ["Ref #", "Date In", "Supplier", "Ingredient", "Qty", "Unit Price", "Total", "Staff"];
   addHeaderRow(ws, inHeaders, row); row++;
   stockIns.forEach((si) => {
-    si.items.forEach((item: any, idx: number) => {
+    si.items.forEach((item, idx: number) => {
       const date = new Date(si.createdAt).toLocaleDateString("en-US");
       addDataRow(ws, [
         idx === 0 ? si.code : "",
@@ -317,7 +324,7 @@ export async function exportIngredientsToExcel(stockIns: any[], stockOuts: any[]
   const outHeaders = ["Date Out", "Ingredient", "Quantity", "Reason", "FIFO Cost", "Batch Layers", "Staff", "Note"];
   addHeaderRow(ws, outHeaders, row); row++;
   stockOuts.forEach((so) => {
-    const layers = so.batches?.map((b: any) => `${b.quantity} @ ${fmt(b.unitCost)} (${b.batch?.batchCode || "batch"})`).join("; ") || "";
+    const layers = so.batches?.map(b => `${b.quantity} @ ${fmt(b.unitCost)} (${b.batch?.batchCode || "batch"})`).join("; ") || "";
     addDataRow(ws, [
       new Date(so.createdAt).toLocaleDateString("en-US"),
       so.ingredient?.name || "—",
@@ -346,7 +353,7 @@ export async function exportIngredientsToExcel(stockIns: any[], stockOuts: any[]
       ing.minStock,
       ing.costPerBaseUnit,
       ing.currentStock * ing.costPerBaseUnit,
-      ing.recipes?.map((r: any) => r.product.name).join(", ") || "—",
+      ing.recipes?.map(r => r.product.name).join(", ") || "—",
     ], row);
     row++;
   });
@@ -357,7 +364,7 @@ export async function exportIngredientsToExcel(stockIns: any[], stockOuts: any[]
   return buf;
 }
 
-export async function exportWarehouseToExcel(ingredients: any[], summary: any, lowStock: any[], outOfStock: any[], batches: any[] = []) {
+export async function exportWarehouseToExcel(ingredients: WarehouseReport["ingredients"], summary: WarehouseReport["summary"], lowStock: WarehouseReport["lowStock"], outOfStock: WarehouseReport["outOfStock"], batches: WarehouseReport["batches"] = []) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Warehouse");
 
@@ -436,7 +443,7 @@ export async function exportWarehouseToExcel(ingredients: any[], summary: any, l
       ing.minStock,
       ing.costPerBaseUnit,
       ing.currentStock * ing.costPerBaseUnit,
-      ing.recipes?.map((r: any) => r.product.name).join(", ") || "—",
+      ing.recipes?.map(r => r.product.name).join(", ") || "—",
       ing.supplier || "—",
     ], row);
     row++;

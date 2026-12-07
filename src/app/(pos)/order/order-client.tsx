@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useCallback, useEffect } from "react";
+import { useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
@@ -114,7 +114,7 @@ export function TableGridView({
             {a.name}
           </button>
         ))}
-        {/* Desktop: Gộp/Tách buttons in top bar */}
+        {/* Desktop: Merge/split buttons in top bar */}
         {!isMobile && (
           <>
             <div className="flex-1" />
@@ -128,7 +128,7 @@ export function TableGridView({
         )}
       </div>
 
-      {/* Mobile: Mode banner + action bar ở dưới đầu trang */}
+      {/* Mobile: Mode banner and action bar below the header */}
       {isMobile && (mergeMode || splitMode) && (
         <div className="px-3 py-2 text-xs flex items-center gap-2 shrink-0 bg-blue-50 border-b border-blue-200">
           <span className="font-semibold text-blue-700">{mergeMode ? t.order.mergeTablePrompt : t.order.splitTablePrompt}</span>
@@ -241,7 +241,7 @@ export function TableGridView({
         </div>
       </div>
 
-      {/* Mobile: Fixed bottom action bar — Gộp/Tách */}
+      {/* Mobile: Fixed bottom action bar for merge/split */}
       {isMobile && (
         <div className="fixed bottom-14 left-0 right-0 z-30 px-2 pb-2 pt-0" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 8px)" }}>
           <div className="flex gap-2 bg-white rounded-2xl shadow-lg border border-gray-200 px-3 py-2">
@@ -633,12 +633,21 @@ export function OrderClient({ areas, categories }: { areas: Area[]; categories: 
   // Bluetooth printer
   const bt = useBluetoothPrinter();
 
-  const refreshOrder = useCallback(async () => {
+  useEffect(() => {
     if (!activeOrderId) return;
-    setOrderDetail(await getOrder(activeOrderId));
-  }, [activeOrderId]);
-
-  useEffect(() => { if (activeOrderId) refreshOrder(); }, [refreshOrder, refreshKey]);
+    let active = true;
+    void (async () => {
+      try {
+        const detail = await getOrder(activeOrderId);
+        if (active) setOrderDetail(detail);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to refresh the active order", error);
+        toast.error(t.common.error);
+      }
+    })();
+    return () => { active = false; };
+  }, [activeOrderId, refreshKey, t.common.error]);
   useEffect(() => { const interval = setInterval(() => router.refresh(), 30000); return () => clearInterval(interval); }, [router]);
   // Auto-refresh karaoke orders every 30s to update time
   useEffect(() => {
@@ -667,13 +676,13 @@ export function OrderClient({ areas, categories }: { areas: Area[]; categories: 
     });
   }
 
-  // Gộp từ màn bàn (multi-select)
+  // Merge from the table screen (multi-select).
   async function handleMergeTables(orderIds: string[], targetTableId: string) {
     await mergeTables(orderIds, targetTableId);
     setRefreshKey(k => k + 1);
     router.refresh();
   }
-  // Tách từ màn bàn
+  // Split from the table screen.
   async function handleSplitTable(orderId: string) {
     const detail = await getOrder(orderId);
     setOrderDetail(detail);

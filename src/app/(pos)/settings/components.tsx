@@ -293,7 +293,7 @@ export function UsersManager({ users, roles }: { users: User[]; roles: Role[] })
           {/* Role Name */}
           <div className="space-y-1">
             <Label>{t.settings.roleName}</Label>
-            <Input value={roleName} onChange={e => setRoleName(e.target.value)} placeholder="VD: Thu Ngân" className="font-semibold" />
+            <Input value={roleName} onChange={e => setRoleName(e.target.value)} placeholder="e.g. Cashier" className="font-semibold" />
           </div>
 
           {/* Quick presets */}

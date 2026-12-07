@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -140,10 +141,22 @@ function OverviewTab({ today, t }: { today: string; t: Dictionary }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    (async () => {
-      const [rep, top] = await Promise.all([getDailyReport(today), getTopProducts(today)]);
-      setReport(rep); setTopProducts(top); setLoading(false);
+    let active = true;
+    void (async () => {
+      try {
+        const [rep, top] = await Promise.all([getDailyReport(today), getTopProducts(today)]);
+        if (!active) return;
+        setReport(rep);
+        setTopProducts(top);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the daily report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
     })();
+    return () => { active = false; };
   }, [today]);
 
   if (loading) return <div className="text-center text-gray-400 py-16">{t.reports.loading}</div>;
@@ -203,13 +216,22 @@ function InvoiceTab({ today, t }: { today: string; t: Dictionary }) {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  const load = useCallback(async () => {
-    const d = await getInvoiceReport(mode, date, startDate, endDate);
-    setData(d);
-    setLoading(false);
-  }, [mode, date, startDate, endDate]);
-
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const d = await getInvoiceReport(mode, date, startDate, endDate);
+        if (active) setData(d);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the invoice report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [mode, date, startDate, endDate, t.common.error]);
 
   return (
     <div className="space-y-6">
@@ -276,13 +298,22 @@ function SoldItemsTab({ today, t }: { today: string; t: Dictionary }) {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  const load = useCallback(async () => {
-    const d = await getSoldItemsReport(mode, date, startDate, endDate);
-    setData(d);
-    setLoading(false);
-  }, [mode, date, startDate, endDate]);
-
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const d = await getSoldItemsReport(mode, date, startDate, endDate);
+        if (active) setData(d);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the sold items report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [mode, date, startDate, endDate, t.common.error]);
 
   return (
     <div className="space-y-6">
@@ -345,13 +376,22 @@ function RevenueTab({ today, t }: { today: string; t: Dictionary }) {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  const load = useCallback(async () => {
-    const d = await getRevenueReport(mode, date, startDate, endDate);
-    setData(d);
-    setLoading(false);
-  }, [mode, date, startDate, endDate]);
-
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const d = await getRevenueReport(mode, date, startDate, endDate);
+        if (active) setData(d);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the revenue report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [mode, date, startDate, endDate, t.common.error]);
 
   return (
     <div className="space-y-6">
@@ -434,13 +474,22 @@ function IngredientTab({ today, t }: { today: string; t: Dictionary }) {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  const load = useCallback(async () => {
-    const d = await getIngredientReport(mode, date, startDate, endDate);
-    setData(d);
-    setLoading(false);
-  }, [mode, date, startDate, endDate]);
-
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const d = await getIngredientReport(mode, date, startDate, endDate);
+        if (active) setData(d);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the ingredient report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [mode, date, startDate, endDate, t.common.error]);
 
   return (
     <div className="space-y-6">
@@ -463,7 +512,7 @@ function IngredientTab({ today, t }: { today: string; t: Dictionary }) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Nhập theo NCC */}
+            {/* Stock-in by supplier */}
             <div className="section-amber">
               <h3 className="text-sm font-semibold text-gray-900 mb-4">{t.inventory.stockIn} {t.settings.suppliers.toLowerCase()}</h3>
               {Object.keys(data.stockInSummary.bySupplier).length === 0 ? <p className="text-sm text-gray-400">{t.reports.noData}</p> : (
@@ -472,7 +521,7 @@ function IngredientTab({ today, t }: { today: string; t: Dictionary }) {
                 ))}</div>
               )}
             </div>
-            {/* Xuất theo lý do */}
+            {/* Stock-out by reason */}
             <div className="section-amber">
               <h3 className="text-sm font-semibold text-gray-900 mb-4">{t.inventory.stockOut} {t.inventory.reason.toLowerCase()}</h3>
               {Object.keys(data.stockOutSummary.byReason).length === 0 ? <p className="text-sm text-gray-400">{t.reports.noData}</p> : (
@@ -574,8 +623,21 @@ function WarehouseTab({ today: _today, t }: { today: string; t: Dictionary }) {
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
-    (async () => { const d = await getWarehouseReport(); setData(d); setLoading(false); })();
-  }, []);
+    let active = true;
+    void (async () => {
+      try {
+        const d = await getWarehouseReport();
+        if (active) setData(d);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the warehouse report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [t.common.error]);
 
   return (
     <div className="space-y-6">

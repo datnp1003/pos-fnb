@@ -195,8 +195,8 @@ export function ProductsManager({
               <th className="text-left px-4 py-3 font-semibold text-gray-600">{t.inventory.typeColumn}</th>
               <th className="text-left px-4 py-3 font-semibold text-gray-600">{t.settings.price}</th>
               <th className="text-left px-4 py-3 font-semibold text-gray-600">{t.settings.vat}</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600">TTĐB</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600">ĐVT</th>
+              <th className="text-left px-4 py-3 font-semibold text-gray-600">Excise tax</th>
+              <th className="text-left px-4 py-3 font-semibold text-gray-600">Unit</th>
               <th className="w-32 px-4 py-3 text-right text-gray-400 text-xs font-medium">{t.settings.actions}</th>
             </tr>
           </thead>

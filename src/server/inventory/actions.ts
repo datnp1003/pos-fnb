@@ -1,5 +1,6 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { consumeFifoStock, createBatchForStockInItem } from "./fifo";
@@ -96,7 +97,7 @@ export async function createStockIn(data: {
         type: "EXPENSE",
         categoryId: "expense-stock",
         amount: totalAmount,
-        description: `Nhập kho #${data.supplier || "NCC"}`,
+        description: `Stock-in #${data.supplier || "Supplier"}`,
         referenceId: stockIn.id,
         userId: data.userId,
       },
@@ -255,7 +256,7 @@ export async function createPettyTransaction(data: {
 // ============ CASH FLOW ============
 
 export async function getCashFlow(date?: string) {
-  const where: any = {};
+  const where: Prisma.CashFlowWhereInput = {};
   if (date) {
     const start = new Date(date);
     start.setHours(0, 0, 0, 0);
