@@ -14,13 +14,14 @@ import { toast } from "sonner";
 
 type KP = { id: string; name: string; areaId: string; startTime: string; endTime: string; pricePerHour: number; minHours: number; dayType: string; timeUnit?: string; area?: { id: string; name: string } };
 type Area = { id: string; name: string; type: string };
+type SettingsActions = typeof import("@/server/settings/actions");
 
 type Props = {
   pricings: KP[];
   areas: Area[];
-  createKP: (data: any) => Promise<any>;
-  updateKP: (id: string, data: any) => Promise<any>;
-  deleteKP: (id: string) => Promise<any>;
+  createKP: SettingsActions["createKaraokePricing"];
+  updateKP: SettingsActions["updateKaraokePricing"];
+  deleteKP: SettingsActions["deleteKaraokePricing"];
 };
 
 const fmt = (v: number) => new Intl.NumberFormat("en-US").format(v);

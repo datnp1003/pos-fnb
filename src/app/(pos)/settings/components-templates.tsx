@@ -14,13 +14,14 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Plus, Pencil, Trash2, FileText, Eye } from "lucide-react";
 import { toast } from "sonner";
+import type { Dictionary } from "@/i18n/dictionaries";
 
 type Tpl = {
   id: string; name: string; type: string; width: number; config: string; isDefault: boolean;
   printer?: { id: string; name: string };
 };
 type Printer = { id: string; name: string };
-type ActionFn = (...args: any[]) => Promise<any>;
+type SettingsActions = typeof import("@/server/settings/actions");
 
 // ===== ORDER TEMPLATE CONFIG =====
 interface OrderConfig {
@@ -71,7 +72,13 @@ function unpackConfig(raw: string, type: string): { order: OrderConfig; bill: Bi
 
 export function PrintTemplatesManager({
   templates, printers, createTemplate, updateTemplate, deleteTemplate
-}: { templates: Tpl[]; printers: Printer[]; createTemplate: ActionFn; updateTemplate: ActionFn; deleteTemplate: ActionFn }) {
+}: {
+  templates: Tpl[];
+  printers: Printer[];
+  createTemplate: SettingsActions["createPrintTemplate"];
+  updateTemplate: SettingsActions["updatePrintTemplate"];
+  deleteTemplate: SettingsActions["deletePrintTemplate"];
+}) {
   const { t } = useI18n();
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
@@ -349,7 +356,7 @@ export function PrintTemplatesManager({
 
 // ======================== ORDER PREVIEW ========================
 
-function OrderPreview({ config, width, name: _name, t }: { config: OrderConfig; width: number; name: string; t: any }) {
+function OrderPreview({ config, width, name: _name, t }: { config: OrderConfig; width: number; name: string; t: Dictionary }) {
   const maxW = width === 48 ? 180 : width === 58 ? 220 : 300;
 
   return (
@@ -359,7 +366,7 @@ function OrderPreview({ config, width, name: _name, t }: { config: OrderConfig; 
       {config.showTime && <div className="text-[10px] text-gray-500 mb-1">14:25</div>}
       <div className="border-t border-dashed border-gray-300 my-1" />
 
-      {t.printTemplate.sampleItems.map((item: any, i: number) => (
+      {t.printTemplate.sampleItems.map((item, i) => (
         <div key={i} className="py-0.5">
           <div>{config.showQuantity ? `${item.qty}x ` : ""}{item.name}</div>
           {config.showTopping && item.toppings && <div className="text-[10px] text-gray-400 ml-2">+ {item.toppings}</div>}
@@ -379,10 +386,10 @@ function OrderPreview({ config, width, name: _name, t }: { config: OrderConfig; 
 
 // ======================== BILL PREVIEW ========================
 
-function BillPreview({ config, width, name, t }: { config: BillConfig; width: number; name: string; t: any }) {
+function BillPreview({ config, width, name, t }: { config: BillConfig; width: number; name: string; t: Dictionary }) {
   const maxW = width === 48 ? 180 : width === 58 ? 220 : 300;
   const sampleItems = t.printTemplate.sampleItemsWithPrice;
-  const subtotal = sampleItems.reduce((s: number, i: any) => s + i.price * i.qty, 0);
+  const subtotal = sampleItems.reduce((s, i) => s + i.price * i.qty, 0);
   const vat = Math.round(subtotal * 0.08);
   const discount = 25000;
   const service = Math.round(subtotal * 0.05);
@@ -414,7 +421,7 @@ function BillPreview({ config, width, name, t }: { config: BillConfig; width: nu
           </tr>
         </thead>
         <tbody>
-          {sampleItems.map((item: any, i: number) => (
+          {sampleItems.map((item, i) => (
             <tr key={i} className="border-b border-gray-100">
               <td className="py-0.5">
                 <div className="font-medium">{item.name}</div>

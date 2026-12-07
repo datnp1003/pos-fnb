@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useMemo, useEffect } from "react";
+import { useState, useTransition, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,7 +26,7 @@ type Cat = { id: string; name: string };
 type Vat = { id: string; name: string; rate: number };
 type Excise = { id: string; name: string; rate: number };
 type Unit = { id: string; name: string };
-type ActionFn = (...args: any[]) => Promise<any>;
+type SettingsActions = typeof import("@/server/settings/actions");
 type IngredientBasic = { id: string; name: string; baseUnit: string; currentStock: number };
 type ToppingGroupType = { id: string; name: string; type: string; toppings: { id: string; name: string; price: number }[]; _count: { toppings: number } };
 
@@ -42,11 +42,11 @@ export function ProductsManager({
   allIngredients, toppingGroups, linkToppingGroup, unlinkToppingGroup,
 }: {
   products: Product[]; categories: Cat[]; vats: Vat[]; exciseTaxes: Excise[]; units: Unit[];
-  createProduct: ActionFn; updateProduct: ActionFn; deleteProduct: ActionFn;
+  createProduct: SettingsActions["createProduct"]; updateProduct: SettingsActions["updateProduct"]; deleteProduct: SettingsActions["deleteProduct"];
   allIngredients: IngredientBasic[];
   toppingGroups: ToppingGroupType[];
-  linkToppingGroup: ActionFn;
-  unlinkToppingGroup: ActionFn;
+  linkToppingGroup: SettingsActions["linkProductToppingGroup"];
+  unlinkToppingGroup: SettingsActions["unlinkProductToppingGroup"];
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -86,8 +86,6 @@ export function ProductsManager({
   const pageItems = filtered.slice((page - 1) * perPage, page * perPage);
 
   // Reset page when filter changes
-  useEffect(() => { setPage(1); }, [catFilter, search]);
-
   function openNew() { setEditing(null); setForm({ name: "", slug: "", price: "0", costPrice: "0", categoryId: categories[0]?.id ?? "", vatId: vats[0]?.id ?? "", exciseTaxId: "", unitId: units[0]?.id ?? "", sortOrder: "0" }); setOpen(true); }
   function openEdit(p: Product) { setEditing(p); setForm({ name: p.name, slug: p.slug, price: p.price.toString(), costPrice: p.costPrice.toString(), categoryId: p.categoryId, vatId: p.vatId, exciseTaxId: p.exciseTaxId ?? "", unitId: p.unitId, sortOrder: p.sortOrder.toString() }); setOpen(true); }
 
@@ -153,7 +151,7 @@ export function ProductsManager({
       <div className="flex flex-col md:flex-row gap-3 mb-4">
         <div className="flex-1 relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input className="pl-9 h-10 rounded-lg" placeholder={t.common.search + "..."} value={search} onChange={e => setSearch(e.target.value)} />
+          <Input className="pl-9 h-10 rounded-lg" placeholder={t.common.search + "..."} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
         </div>
         <div className="flex gap-2 items-center">
           <Button size="sm" className="h-10" onClick={openNew}><Plus className="h-4 w-4 mr-1" /> {t.settings.add}</Button>
@@ -166,7 +164,7 @@ export function ProductsManager({
           className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
             !catFilter ? "bg-amber-500 text-white shadow-sm" : "bg-gray-100 text-gray-500 hover:bg-gray-200"
           }`}
-          onClick={() => setCatFilter("")}
+          onClick={() => { setCatFilter(""); setPage(1); }}
         >{t.inventory.all}        </button>
         {categories.map(c => (
           <button
@@ -174,7 +172,7 @@ export function ProductsManager({
             className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
               catFilter === c.id ? "bg-amber-500 text-white shadow-sm" : "bg-gray-100 text-gray-500 hover:bg-gray-200"
             }`}
-            onClick={() => setCatFilter(catFilter === c.id ? "" : c.id)}
+            onClick={() => { setCatFilter(catFilter === c.id ? "" : c.id); setPage(1); }}
           >
             {c.name}
           </button>
@@ -185,7 +183,7 @@ export function ProductsManager({
       <p className="text-xs text-gray-400 mb-3">
         {t.inventory.showing} {filtered.length > 0 ? (page - 1) * perPage + 1 : 0}–{Math.min(page * perPage, filtered.length)} / {t.inventory.totalItems_products} {filtered.length}
         {catFilter && <span className="ml-2">· {t.inventory.filterBy} {categories.find(c => c.id === catFilter)?.name}</span>}
-        {search.trim() && <span className="ml-2">· {t.inventory.searchFor} "{search.trim()}"</span>}
+        {search.trim() && <span className="ml-2">· {t.inventory.searchFor} &quot;{search.trim()}&quot;</span>}
       </p>
 
       {/* Table */}

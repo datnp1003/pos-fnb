@@ -21,12 +21,13 @@ type ServiceCharge = {
 };
 type Cat = { id: string; name: string };
 type Area = { id: string; name: string };
+type SettingsActions = typeof import("@/server/settings/actions");
 
 export function ServiceChargesUI({ charges, categories, areas, createServiceCharge, updateServiceCharge, deleteServiceCharge }: {
   charges: ServiceCharge[]; categories: Cat[]; areas: Area[];
-  createServiceCharge: (data: any) => Promise<any>;
-  updateServiceCharge: (id: string, data: any) => Promise<any>;
-  deleteServiceCharge: (id: string) => Promise<any>;
+  createServiceCharge: SettingsActions["createServiceCharge"];
+  updateServiceCharge: SettingsActions["updateServiceCharge"];
+  deleteServiceCharge: SettingsActions["deleteServiceCharge"];
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -70,7 +71,7 @@ export function ServiceChargesUI({ charges, categories, areas, createServiceChar
   function save() {
     start(async () => {
       try {
-        const payload: any = {
+        const payload = {
           name, type, value: parseFloat(value) || 0, scope,
           applyCondition, isActive,
           areaId: scope === "AREA" ? areaId || null : null,

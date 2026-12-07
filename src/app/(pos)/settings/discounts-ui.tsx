@@ -20,14 +20,15 @@ type Discount = {
   categoryIds: string | null;
 };
 type Cat = { id: string; name: string };
+type SettingsActions = typeof import("@/server/settings/actions");
 
 const DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
 export function DiscountsUI({ discounts, categories, createDiscount, updateDiscount, deleteDiscount }: {
   discounts: Discount[]; categories: Cat[];
-  createDiscount: (data: any) => Promise<any>;
-  updateDiscount: (id: string, data: any) => Promise<any>;
-  deleteDiscount: (id: string) => Promise<any>;
+  createDiscount: SettingsActions["createDiscount"];
+  updateDiscount: SettingsActions["updateDiscount"];
+  deleteDiscount: SettingsActions["deleteDiscount"];
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -68,7 +69,7 @@ export function DiscountsUI({ discounts, categories, createDiscount, updateDisco
   function save() {
     start(async () => {
       try {
-        const payload: any = {
+        const payload = {
           name, type, value: parseFloat(value) || 0, scope,
           categoryIds: scope === "CATEGORY" ? JSON.stringify(selectedCats) : null,
           startDate: startDate || null, endDate: endDate || null,

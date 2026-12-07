@@ -314,7 +314,7 @@ export async function createPaymentMethod(data: { name: string; code: string; so
   revalidatePath("/settings/payment-methods");
 }
 
-export async function updatePaymentMethod(id: string, data: { name?: string; isActive?: boolean }) {
+export async function updatePaymentMethod(id: string, data: { name?: string; sortOrder?: number; isActive?: boolean }) {
   await db.paymentMethod.update({ where: { id }, data });
   revalidatePath("/settings/payment-methods");
 }
@@ -528,13 +528,13 @@ export async function createDiscount(data: {
   type: string;
   value: number;
   scope?: string;
-  startDate?: string;
-  endDate?: string;
-  happyHourStart?: string;
-  happyHourEnd?: string;
-  minOrderValue?: number;
-  dayOfWeek?: string;
-  categoryIds?: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  happyHourStart?: string | null;
+  happyHourEnd?: string | null;
+  minOrderValue?: number | null;
+  dayOfWeek?: string | null;
+  categoryIds?: string | null;
   isActive?: boolean;
 }) {
   await db.discount.create({
@@ -580,12 +580,12 @@ export async function createServiceCharge(data: {
   value: number;
   scope?: string;
   applyCondition?: string;
-  areaId?: string;
-  categoryIds?: string;
-  startDate?: string;
-  endDate?: string;
-  minOrderValue?: number;
-  minGuestCount?: number;
+  areaId?: string | null;
+  categoryIds?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  minOrderValue?: number | null;
+  minGuestCount?: number | null;
   isActive?: boolean;
 }) {
   await db.serviceCharge.create({
