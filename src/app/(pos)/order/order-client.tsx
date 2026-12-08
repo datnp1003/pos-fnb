@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useCallback, useEffect } from "react";
+import { useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
@@ -32,7 +32,7 @@ type ProductInfo = {
 };
 type OrderDetail = Awaited<ReturnType<typeof getOrder>>;
 
-function fmt(v: number) { return new Intl.NumberFormat("vi-VN").format(v); }
+function fmt(v: number) { return new Intl.NumberFormat("en-US").format(v); }
 
 // ─── Table Grid View ────────────────────────────────────────────
 export function TableGridView({
@@ -41,17 +41,28 @@ export function TableGridView({
 }: {
   areas: Area[]; activeAreaId: string; setActiveAreaId: (id: string) => void;
   onOpenTable: (t: TableInfo) => void; onSelectOrder: (orderId: string) => void;
-  onMergeTables: (orderIds: string[], targetTableId: string) => Promise<any>;
+  onMergeTables: (orderIds: string[], targetTableId: string) => ReturnType<typeof mergeTables>;
   onSplitTable: (orderId: string) => void;
 }) {
   const { t } = useI18n();
   const { isMobile, isTablet, isDesktop } = useDeviceInfo();
+  const [currentTime, setCurrentTime] = useState<number | null>(null);
   const [pending, start] = useTransition();
   const [mergeMode, setMergeMode] = useState(false);
   const [splitMode, setSplitMode] = useState(false);
   const [selectedTables, setSelectedTables] = useState<Set<string>>(new Set());
   const activeArea = areas.find(a => a.id === activeAreaId)!;
   const occupied = activeArea.tables.filter(t => t.orders.length > 0).length;
+
+  useEffect(() => {
+    const updateTime = () => setCurrentTime(Date.now());
+    const initialUpdate = setTimeout(updateTime, 0);
+    const interval = setInterval(updateTime, 30000);
+    return () => {
+      clearTimeout(initialUpdate);
+      clearInterval(interval);
+    };
+  }, []);
 
   function toggleMerge() {
     setMergeMode(!mergeMode);
@@ -103,7 +114,7 @@ export function TableGridView({
             {a.name}
           </button>
         ))}
-        {/* Desktop: Gộp/Tách buttons in top bar */}
+        {/* Desktop: Merge/split buttons in top bar */}
         {!isMobile && (
           <>
             <div className="flex-1" />
@@ -117,7 +128,7 @@ export function TableGridView({
         )}
       </div>
 
-      {/* Mobile: Mode banner + action bar ở dưới đầu trang */}
+      {/* Mobile: Mode banner and action bar below the header */}
       {isMobile && (mergeMode || splitMode) && (
         <div className="px-3 py-2 text-xs flex items-center gap-2 shrink-0 bg-blue-50 border-b border-blue-200">
           <span className="font-semibold text-blue-700">{mergeMode ? t.order.mergeTablePrompt : t.order.splitTablePrompt}</span>
@@ -203,9 +214,9 @@ export function TableGridView({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className={`${isMobile ? "text-xs" : "text-sm"} font-extrabold ${hasOrder ? "text-amber-800" : "text-emerald-800"}`}>{table.name}</span>
-                    {hasOrder && order && (
+                    {hasOrder && order && currentTime !== null && (
                       <span className="text-[10px] font-semibold text-amber-600 flex items-center gap-0.5">
-                        <Clock className="h-2.5 w-2.5" />{Math.round((Date.now() - new Date(order.openedAt).getTime()) / 60000)}&apos;
+                        <Clock className="h-2.5 w-2.5" />{Math.round((currentTime - new Date(order.openedAt).getTime()) / 60000)}&apos;
                       </span>
                     )}
                   </div>
@@ -230,7 +241,7 @@ export function TableGridView({
         </div>
       </div>
 
-      {/* Mobile: Fixed bottom action bar — Gộp/Tách */}
+      {/* Mobile: Fixed bottom action bar for merge/split */}
       {isMobile && (
         <div className="fixed bottom-14 left-0 right-0 z-30 px-2 pb-2 pt-0" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 8px)" }}>
           <div className="flex gap-2 bg-white rounded-2xl shadow-lg border border-gray-200 px-3 py-2">
@@ -291,7 +302,7 @@ function OrderDetailView({
   const sidebarW = isTablet ? "w-[300px]" : "w-[380px]";
 
   // ══════ Shared: Order Panel content ══════
-  function OrderPanelContent({ compact }: { compact?: boolean }) {
+  function renderOrderPanelContent({ compact }: { compact?: boolean }) {
     if (!orderDetail) return null;
     return (
       <div className="flex flex-col h-full bg-white">
@@ -319,7 +330,7 @@ function OrderDetailView({
               <div className="flex-1 min-w-0">
                 <div className="font-semibold text-gray-900 truncate">{item.product.name}</div>
                 {item.toppings?.length > 0 && (
-                  <div className="text-[10px] text-gray-400 truncate">+ {item.toppings.map((t: any) => t.topping?.name).join(", ")}</div>
+                  <div className="text-[10px] text-gray-400 truncate">+ {item.toppings.map(t => t.topping?.name).join(", ")}</div>
                 )}
               </div>
               {item.status === "PENDING" && !item.product.slug?.startsWith("karaoke-") ? (
@@ -379,7 +390,7 @@ function OrderDetailView({
   // ══════ MOBILE: Full-width products + bottom sheet order ══════
 
   // ══════ Mobile Checkout View (inline, replaces sheet) ══════
-  function MobileCheckoutView() {
+  function renderMobileCheckoutView() {
     const raw = mPaymentAmount.replace(/[^0-9]/g, "");
     return (
       <div className="flex-1 flex flex-col bg-white">
@@ -404,7 +415,7 @@ function OrderDetailView({
             <select className="w-full h-11 px-4 rounded-lg border border-gray-200 text-sm" value={mPaymentMethod} onChange={e => setMPaymentMethod(e.target.value)}>
               <option value="CASH">💵 {t.order.cash}</option><option value="BANK_TRANSFER">🏦 {t.order.transfer}</option><option value="MOMO">📱 Momo</option></select></div>
           <div><label className="text-sm font-medium text-gray-700 block mb-1">{t.order.amount}</label>
-            <input type="text" inputMode="numeric" style={{ textAlign: "right" }} className="w-full h-12 px-4 rounded-lg border border-gray-200 text-xl font-mono font-bold" value={mPaymentAmount ? Number(mPaymentAmount).toLocaleString("vi-VN") : ""} onFocus={e => e.target.value = mPaymentAmount || ""} onBlur={e => { const v = e.target.value.replace(/[^0-9]/g, ""); setMPaymentAmount(v); }} onChange={e => { const v = e.target.value.replace(/[^0-9]/g, ""); setMPaymentAmount(v); }} placeholder="0" /></div>
+            <input type="text" inputMode="numeric" style={{ textAlign: "right" }} className="w-full h-12 px-4 rounded-lg border border-gray-200 text-xl font-mono font-bold" value={mPaymentAmount ? Number(mPaymentAmount).toLocaleString("en-US") : ""} onFocus={e => e.target.value = mPaymentAmount || ""} onBlur={e => { const v = e.target.value.replace(/[^0-9]/g, ""); setMPaymentAmount(v); }} onChange={e => { const v = e.target.value.replace(/[^0-9]/g, ""); setMPaymentAmount(v); }} placeholder="0" /></div>
           <div className="flex gap-3 pt-2">
             <button onClick={() => setMobileCheckout(false)} className="flex-1 h-12 rounded-xl border border-gray-200 font-medium text-sm text-gray-600 touch-manipulation">{t.order.cancel}</button>
             <button onClick={() => { if (!mobileCheckoutPending) onMobileCheckout(mPaymentMethod, raw); }} disabled={mobileCheckoutPending || !raw || parseFloat(raw) <= 0} className="flex-1 h-12 rounded-xl bg-red-500 hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-sm touch-manipulation">
@@ -443,9 +454,7 @@ function OrderDetailView({
         </div>
 
         {/* Product Catalog — full width / Checkout View */}
-        {mobileCheckout ? (
-          <MobileCheckoutView />
-        ) : (
+        {mobileCheckout ? renderMobileCheckoutView() : (
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Category tabs */}
           <div className="px-2 py-1.5 flex gap-1 overflow-x-auto shrink-0 bg-gray-50 border-b border-gray-200">
@@ -500,7 +509,7 @@ function OrderDetailView({
         {/* Order Sheet — slides up from bottom */}
         <Sheet open={orderSheetOpen} onOpenChange={setOrderSheetOpen}>
           <SheetContent side="bottom" className="h-[80vh] p-0 rounded-t-2xl [&>button]:hidden">
-            <OrderPanelContent compact />
+            {renderOrderPanelContent({ compact: true })}
           </SheetContent>
         </Sheet>
       </div>
@@ -521,8 +530,8 @@ function OrderDetailView({
           <span className="text-xs opacity-70 flex items-center gap-1">
             <Clock className="h-3 w-3" />
             {orderDetail.closedAt
-              ? `${t.order.closedAt} · ${new Date(orderDetail.closedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
-              : `${t.order.openedAt} ${new Date(orderDetail.openedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
+              ? `${t.order.closedAt} · ${new Date(orderDetail.closedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`
+              : `${t.order.openedAt} ${new Date(orderDetail.openedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`
             }
           </span>
           <span className="text-xs opacity-70 flex items-center gap-1">
@@ -590,7 +599,7 @@ function OrderDetailView({
 
         {/* RIGHT — Order Panel */}
         <div className={`${sidebarW} shrink-0 flex flex-col border-l border-gray-200`}>
-          <OrderPanelContent />
+          {renderOrderPanelContent({})}
         </div>
       </div>
     </div>
@@ -624,12 +633,21 @@ export function OrderClient({ areas, categories }: { areas: Area[]; categories: 
   // Bluetooth printer
   const bt = useBluetoothPrinter();
 
-  const refreshOrder = useCallback(async () => {
+  useEffect(() => {
     if (!activeOrderId) return;
-    setOrderDetail(await getOrder(activeOrderId));
-  }, [activeOrderId]);
-
-  useEffect(() => { if (activeOrderId) refreshOrder(); }, [refreshOrder, refreshKey]);
+    let active = true;
+    void (async () => {
+      try {
+        const detail = await getOrder(activeOrderId);
+        if (active) setOrderDetail(detail);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to refresh the active order", error);
+        toast.error(t.common.error);
+      }
+    })();
+    return () => { active = false; };
+  }, [activeOrderId, refreshKey, t.common.error]);
   useEffect(() => { const interval = setInterval(() => router.refresh(), 30000); return () => clearInterval(interval); }, [router]);
   // Auto-refresh karaoke orders every 30s to update time
   useEffect(() => {
@@ -658,13 +676,13 @@ export function OrderClient({ areas, categories }: { areas: Area[]; categories: 
     });
   }
 
-  // Gộp từ màn bàn (multi-select)
+  // Merge from the table screen (multi-select).
   async function handleMergeTables(orderIds: string[], targetTableId: string) {
     await mergeTables(orderIds, targetTableId);
     setRefreshKey(k => k + 1);
     router.refresh();
   }
-  // Tách từ màn bàn
+  // Split from the table screen.
   async function handleSplitTable(orderId: string) {
     const detail = await getOrder(orderId);
     setOrderDetail(detail);
@@ -715,7 +733,7 @@ export function OrderClient({ areas, categories }: { areas: Area[]; categories: 
         if (ok) toast.success(t.order.printSuccess.replace("{type}", type === "ORDER" ? t.order.kitchen : type === "BILL" ? t.order.bill : t.order.prebill));
         else toast.error(t.order.printFailed);
       } else {
-        toast.info("Đã gửi in qua server");
+        toast.info("Print job sent to the server.");
       }
     } catch (e) {
       // Print via server — no Bluetooth needed
@@ -835,7 +853,7 @@ export function OrderClient({ areas, categories }: { areas: Area[]; categories: 
             <select className="w-full h-11 px-4 rounded-lg border border-gray-200 text-sm" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
               <option value="CASH">💵 {t.order.cash}</option><option value="BANK_TRANSFER">🏦 {t.order.transfer}</option><option value="MOMO">📱 Momo</option></select></div>
           <div><label className="text-sm font-medium text-gray-700 block mb-1">{t.order.amount}</label>
-            <input type="text" inputMode="numeric" style={{ textAlign: 'right' }} className="w-full h-11 px-4 rounded-lg border border-gray-200 text-lg font-mono font-bold" value={paymentAmount ? Number(paymentAmount).toLocaleString("vi-VN") : ""} onFocus={e => e.target.value = paymentAmount || ""} onBlur={e => { const raw = e.target.value.replace(/[^0-9]/g, ""); setPaymentAmount(raw); }} onChange={e => { const raw = e.target.value.replace(/[^0-9]/g, ""); setPaymentAmount(raw); }} placeholder="0" /></div>
+            <input type="text" inputMode="numeric" style={{ textAlign: 'right' }} className="w-full h-11 px-4 rounded-lg border border-gray-200 text-lg font-mono font-bold" value={paymentAmount ? Number(paymentAmount).toLocaleString("en-US") : ""} onFocus={e => e.target.value = paymentAmount || ""} onBlur={e => { const raw = e.target.value.replace(/[^0-9]/g, ""); setPaymentAmount(raw); }} onChange={e => { const raw = e.target.value.replace(/[^0-9]/g, ""); setPaymentAmount(raw); }} placeholder="0" /></div>
           <div className="flex gap-3">
             <button onClick={() => setCheckoutDialog(false)} className="flex-1 h-11 rounded-lg border border-gray-200 font-medium text-sm text-gray-600">{t.order.cancel}</button>
             <button onClick={confirmCheckout} disabled={pending} className="flex-1 h-11 rounded-lg bg-red-500 text-white font-semibold text-sm">{t.order.checkout}</button>

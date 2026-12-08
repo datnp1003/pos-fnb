@@ -14,13 +14,19 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Pencil, Trash2, Printer, Wifi, Server, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 
-type P = { id: string; name: string; type: string; ipAddress: string; port: number; paperWidth: number; printMode: string; isActive: boolean; areas: any[]; printTemplates: any[] };
+type SettingsActions = typeof import("@/server/settings/actions");
+type P = Awaited<ReturnType<SettingsActions["getPrinters"]>>[number];
 type A = { id: string; name: string };
-type ActionFn = (...args: any[]) => Promise<any>;
 
 export function PrintersManager({
   printers, areas, createPrinter, updatePrinter, deletePrinter
-}: { printers: P[]; areas: A[]; createPrinter: ActionFn; updatePrinter: ActionFn; deletePrinter: ActionFn }) {
+}: {
+  printers: P[];
+  areas: A[];
+  createPrinter: SettingsActions["createPrinter"];
+  updatePrinter: SettingsActions["updatePrinter"];
+  deletePrinter: SettingsActions["deletePrinter"];
+}) {
   const { t } = useI18n();
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
@@ -31,13 +37,13 @@ export function PrintersManager({
   });
 
   function openNew() { setEditing(null); setForm({ name: "", type: "KITCHEN", ipAddress: "", port: "9100", paperWidth: "80", printMode: "SERVER", isActive: true, areaIds: [] }); setOpen(true); }
-  function openEdit(p: P) { setEditing(p); setForm({ name: p.name, type: p.type, ipAddress: p.ipAddress, port: p.port.toString(), paperWidth: p.paperWidth.toString(), printMode: p.printMode || "SERVER", isActive: p.isActive, areaIds: p.areas?.map((a: any) => a.areaId) ?? [] }); setOpen(true); }
+  function openEdit(p: P) { setEditing(p); setForm({ name: p.name, type: p.type, ipAddress: p.ipAddress, port: p.port.toString(), paperWidth: p.paperWidth.toString(), printMode: p.printMode || "SERVER", isActive: p.isActive, areaIds: p.areas?.map(a => a.areaId) ?? [] }); setOpen(true); }
 
   function toggleArea(id: string) {
     setForm(f => ({ ...f, areaIds: f.areaIds.includes(id) ? f.areaIds.filter(a => a !== id) : [...f.areaIds, id] }));
   }
 
-  function doAct(fn: ActionFn, ...args: any[]) {
+  function doAct<Args extends unknown[]>(fn: (...args: Args) => Promise<unknown>, ...args: Args) {
     start(async () => {
       try { await fn(...args); toast.success(t.common.success); setOpen(false); } catch { toast.error(t.common.error); }
     });
@@ -89,7 +95,7 @@ export function PrintersManager({
               ) : (
                 <div className="flex items-center gap-1"><Wifi className="h-3 w-3" /> {p.ipAddress}:{p.port} {t.inventory.viaPort} {p.paperWidth}mm</div>
               )}
-              {p.areas?.length > 0 && <div className="mt-1">{t.inventory.areaLabel} {p.areas.map((a: any) => a.area?.name).join(", ")}</div>}
+              {p.areas?.length > 0 && <div className="mt-1">{t.inventory.areaLabel} {p.areas.map(a => a.area?.name).join(", ")}</div>}
               {p.printTemplates?.length > 0 && <div className="mt-1">{p.printTemplates.length} {t.inventory.templateCount}</div>}
             </div>
           </CardContent>

@@ -10,9 +10,9 @@ import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
 
 type Config = { restaurantName: string; address?: string | null; phone?: string | null; email?: string | null; taxCode?: string | null; taxMode?: string | null };
-type ActionResult = void;
+type UpdateConfigAction = typeof import("@/server/settings/actions").updateGeneralConfig;
 
-export function GeneralConfigForm({ config, action }: { config: Config | null; action: (data: any) => ActionResult }) {
+export function GeneralConfigForm({ config, action }: { config: Config | null; action: UpdateConfigAction }) {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({

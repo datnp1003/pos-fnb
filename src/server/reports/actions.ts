@@ -12,7 +12,7 @@ function dayRange(date: string) {
   return { start, end };
 }
 
-function dateRangeByMode(mode: "day" | "week" | "month" | "year" | "custom", date?: string, startDate?: string, endDate?: string) {
+function dateRangeByMode(mode: string, date?: string, startDate?: string, endDate?: string) {
   const now = new Date();
   let start: Date;
   let end: Date;
@@ -57,10 +57,10 @@ function dateRangeByMode(mode: "day" | "week" | "month" | "year" | "custom", dat
   return { start, end };
 }
 
-// ======================== 1. BÁO CÁO HÓA ĐƠN ========================
+// ======================== 1. INVOICE REPORT ========================
 
 export async function getInvoiceReport(mode: string, date?: string, startDate?: string, endDate?: string) {
-  const { start, end } = dateRangeByMode(mode as any, date, startDate, endDate);
+  const { start, end } = dateRangeByMode(mode, date, startDate, endDate);
 
   const orders = await db.order.findMany({
     where: {
@@ -92,7 +92,7 @@ export async function getInvoiceReport(mode: string, date?: string, startDate?: 
     discountAmount: o.discountAmount,
     serviceCharge: o.serviceCharge,
     totalAmount: o.totalAmount,
-    paymentMethods: o.payments.map(p => `${p.method}: ${p.amount.toLocaleString("vi-VN")}đ`).join("; "),
+    paymentMethods: o.payments.map(p => `${p.method}: ${p.amount.toLocaleString("en-US")}đ`).join("; "),
     staff: o.user?.name || "—",
     items: o.items.map(i => `${i.product.name} x${i.quantity}`).join(", "),
     openedAt: o.openedAt.toISOString(),
@@ -112,10 +112,10 @@ export async function getInvoiceReport(mode: string, date?: string, startDate?: 
   return { orders: mapped, summary, dateFrom: start.toISOString(), dateTo: end.toISOString() };
 }
 
-// ======================== 2. BÁO CÁO HÀNG ĐÃ BÁN ========================
+// ======================== 2. SOLD ITEMS REPORT ========================
 
 export async function getSoldItemsReport(mode: string, date?: string, startDate?: string, endDate?: string) {
-  const { start, end } = dateRangeByMode(mode as any, date, startDate, endDate);
+  const { start, end } = dateRangeByMode(mode, date, startDate, endDate);
 
   const items = await db.orderItem.findMany({
     where: {
@@ -168,10 +168,10 @@ export async function getSoldItemsReport(mode: string, date?: string, startDate?
   return { items: mapped, byProduct: Object.values(byProduct).sort((a, b) => b.revenue - a.revenue), summary, dateFrom: start.toISOString(), dateTo: end.toISOString() };
 }
 
-// ======================== 3. BÁO CÁO DOANH THU ========================
+// ======================== 3. REVENUE REPORT ========================
 
 export async function getRevenueReport(mode: string, date?: string, startDate?: string, endDate?: string) {
-  const { start, end } = dateRangeByMode(mode as any, date, startDate, endDate);
+  const { start, end } = dateRangeByMode(mode, date, startDate, endDate);
 
   const orders = await db.order.findMany({
     where: {
@@ -269,10 +269,10 @@ export async function getRevenueReport(mode: string, date?: string, startDate?: 
   };
 }
 
-// ======================== 4. BÁO CÁO NGUYÊN LIỆU ========================
+// ======================== 4. INGREDIENT REPORT ========================
 
 export async function getIngredientReport(mode: string, date?: string, startDate?: string, endDate?: string) {
-  const { start, end } = dateRangeByMode(mode as any, date, startDate, endDate);
+  const { start, end } = dateRangeByMode(mode, date, startDate, endDate);
 
   const [stockIns, stockOuts, ingredients] = await Promise.all([
     db.stockIn.findMany({
@@ -333,7 +333,7 @@ export async function getIngredientReport(mode: string, date?: string, startDate
   };
 }
 
-// ======================== 5. BÁO CÁO KHO (TỒN KHO) ========================
+// ======================== 5. INVENTORY REPORT ========================
 
 export async function getWarehouseReport() {
   const ingredients = await db.ingredient.findMany({

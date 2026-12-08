@@ -17,7 +17,7 @@ type Module = {
 };
 
 export function ModulesClient({ modules: initialModules }: { modules: Module[] }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [modules, setModules] = useState(initialModules);
 
   const descriptions: Record<string, string> = {
@@ -50,9 +50,13 @@ export function ModulesClient({ modules: initialModules }: { modules: Module[] }
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-base capitalize">{locale === "vi" ? ({
-                    kds: "KDS", inventory: t.nav.inventory, orders: t.nav.sales, reports: t.nav.reports, karaoke: t.settings.karaoke,
-                  } as Record<string, string>)[m.name] || m.name : m.name}</CardTitle>
+                  <CardTitle className="text-base capitalize">{({
+                    kds: "KDS",
+                    inventory: t.nav.inventory,
+                    orders: t.nav.sales,
+                    reports: t.nav.reports,
+                    karaoke: t.settings.karaoke,
+                  } as Record<string, string>)[m.name] || m.name}</CardTitle>
                   <CardDescription>{descriptions[m.name] || t.modules.noDesc}</CardDescription>
                 </div>
                 <Badge variant={m.enabled ? "default" : "secondary"}>

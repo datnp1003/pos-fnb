@@ -55,7 +55,7 @@ export async function updateUser(id: string, data: {
   roleId?: string;
   password?: string;
 }) {
-  const update: any = { ...data };
+  const update = { ...data };
   if (data.password) {
     const { hash } = await import("bcryptjs");
     update.password = await hash(data.password, 12);
@@ -206,13 +206,14 @@ export async function updateTable(id: string, data: {
   isKaraoke?: boolean;
   karaokePricingId?: string | null;
 }) {
-  const clean: Record<string, any> = {};
-  if (data.name !== undefined) clean.name = data.name;
-  if (data.capacity !== undefined) clean.capacity = Number(data.capacity);
-  if (data.positionX !== undefined) clean.positionX = Number(data.positionX);
-  if (data.positionY !== undefined) clean.positionY = Number(data.positionY);
-  if (data.isKaraoke !== undefined) clean.isKaraoke = data.isKaraoke;
-  if (data.karaokePricingId !== undefined) clean.karaokePricingId = data.karaokePricingId || null;
+  const clean = {
+    name: data.name,
+    capacity: data.capacity !== undefined ? Number(data.capacity) : undefined,
+    positionX: data.positionX !== undefined ? Number(data.positionX) : undefined,
+    positionY: data.positionY !== undefined ? Number(data.positionY) : undefined,
+    isKaraoke: data.isKaraoke,
+    karaokePricingId: data.karaokePricingId !== undefined ? data.karaokePricingId || null : undefined,
+  };
   await db.table.update({ where: { id }, data: clean });
   revalidatePath("/settings/areas");
 }
@@ -313,7 +314,7 @@ export async function createPaymentMethod(data: { name: string; code: string; so
   revalidatePath("/settings/payment-methods");
 }
 
-export async function updatePaymentMethod(id: string, data: { name?: string; isActive?: boolean }) {
+export async function updatePaymentMethod(id: string, data: { name?: string; sortOrder?: number; isActive?: boolean }) {
   await db.paymentMethod.update({ where: { id }, data });
   revalidatePath("/settings/payment-methods");
 }
@@ -329,8 +330,8 @@ export async function getSystemModules() {
 }
 
 export async function isSystemModuleEnabled(name: string) {
-  const module = await db.systemModule.findUnique({ where: { name } });
-  return module?.enabled ?? false;
+  const systemModule = await db.systemModule.findUnique({ where: { name } });
+  return systemModule?.enabled ?? false;
 }
 
 export async function toggleModule(id: string, enabled: boolean) {
@@ -365,7 +366,7 @@ export async function createKaraokePricing(data: {
   revalidatePath("/settings/karaoke");
 }
 
-export async function updateKaraokePricing(id: string, data: any) {
+export async function updateKaraokePricing(id: string, data: Partial<Parameters<typeof createKaraokePricing>[0]>) {
   await db.karaokePricing.update({ where: { id }, data });
   revalidatePath("/settings/karaoke");
 }
@@ -402,7 +403,7 @@ export async function createProduct(data: {
   revalidatePath("/settings/products");
 }
 
-export async function updateProduct(id: string, data: any) {
+export async function updateProduct(id: string, data: Partial<Parameters<typeof createProduct>[0]>) {
   await db.product.update({ where: { id }, data });
   revalidatePath("/settings/products");
 }
@@ -461,7 +462,7 @@ export async function createIngredient(data: {
   revalidatePath("/settings/ingredients");
 }
 
-export async function updateIngredient(id: string, data: any) {
+export async function updateIngredient(id: string, data: Partial<Parameters<typeof createIngredient>[0]>) {
   if (data.purchasePrice !== undefined || data.conversionFactor !== undefined) {
     const item = await db.ingredient.findUnique({ where: { id } });
     if (item) {
@@ -527,13 +528,13 @@ export async function createDiscount(data: {
   type: string;
   value: number;
   scope?: string;
-  startDate?: string;
-  endDate?: string;
-  happyHourStart?: string;
-  happyHourEnd?: string;
-  minOrderValue?: number;
-  dayOfWeek?: string;
-  categoryIds?: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  happyHourStart?: string | null;
+  happyHourEnd?: string | null;
+  minOrderValue?: number | null;
+  dayOfWeek?: string | null;
+  categoryIds?: string | null;
   isActive?: boolean;
 }) {
   await db.discount.create({
@@ -555,7 +556,7 @@ export async function createDiscount(data: {
   revalidatePath("/settings/discounts");
 }
 
-export async function updateDiscount(id: string, data: any) {
+export async function updateDiscount(id: string, data: Partial<Parameters<typeof createDiscount>[0]>) {
   await db.discount.update({ where: { id }, data });
   revalidatePath("/settings/discounts");
 }
@@ -579,12 +580,12 @@ export async function createServiceCharge(data: {
   value: number;
   scope?: string;
   applyCondition?: string;
-  areaId?: string;
-  categoryIds?: string;
-  startDate?: string;
-  endDate?: string;
-  minOrderValue?: number;
-  minGuestCount?: number;
+  areaId?: string | null;
+  categoryIds?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  minOrderValue?: number | null;
+  minGuestCount?: number | null;
   isActive?: boolean;
 }) {
   await db.serviceCharge.create({
@@ -606,7 +607,7 @@ export async function createServiceCharge(data: {
   revalidatePath("/settings/service-charges");
 }
 
-export async function updateServiceCharge(id: string, data: any) {
+export async function updateServiceCharge(id: string, data: Partial<Parameters<typeof createServiceCharge>[0]>) {
   await db.serviceCharge.update({ where: { id }, data });
   revalidatePath("/settings/service-charges");
 }
@@ -641,7 +642,7 @@ export async function createPrintTemplate(data: {
   revalidatePath("/settings/print-templates");
 }
 
-export async function updatePrintTemplate(id: string, data: any) {
+export async function updatePrintTemplate(id: string, data: Partial<Parameters<typeof createPrintTemplate>[0]>) {
   if (data.isDefault) {
     const tpl = await db.printTemplate.findUnique({ where: { id } });
     if (tpl) await db.printTemplate.updateMany({ where: { type: tpl.type }, data: { isDefault: false } });

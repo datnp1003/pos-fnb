@@ -1,11 +1,5 @@
-import { vi } from "@/i18n/vi";
 import { en } from "@/i18n/en";
-import { zh } from "@/i18n/zh";
-import { ko } from "@/i18n/ko";
-import { ja } from "@/i18n/ja";
 
-const dicts: Record<string, typeof vi> = { vi, en, zh, ko, ja };
-
-export function t(locale?: string | null) {
-  return dicts[locale || "vi"] || vi;
+export function t() {
+  return en;
 }

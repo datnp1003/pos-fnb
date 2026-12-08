@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,16 +9,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { getDailyReport, getTopProducts } from "@/server/inventory/actions";
 import { getInvoiceReport, getSoldItemsReport, getRevenueReport, getIngredientReport, getWarehouseReport } from "@/server/reports/actions";
 import { useI18n } from "@/i18n/context";
+import type { Dictionary } from "@/i18n/dictionaries";
 import { useDeviceInfo } from "@/components/shared/device-provider";
 import { Download, DollarSign, FileText, ShoppingBag, TrendingUp, Package, ClipboardList, AlertTriangle } from "lucide-react";
 
-function fmt(n: number) { return new Intl.NumberFormat("vi-VN").format(n || 0); }
+function fmt(n: number) { return new Intl.NumberFormat("en-US").format(n || 0); }
 
 type InvoiceReport = Awaited<ReturnType<typeof getInvoiceReport>>;
 type SoldItemsReport = Awaited<ReturnType<typeof getSoldItemsReport>>;
 type RevenueReport = Awaited<ReturnType<typeof getRevenueReport>>;
 type IngredientReport = Awaited<ReturnType<typeof getIngredientReport>>;
 type WarehouseReport = Awaited<ReturnType<typeof getWarehouseReport>>;
+type DailyReport = Awaited<ReturnType<typeof getDailyReport>>;
+type TopProduct = Awaited<ReturnType<typeof getTopProducts>>[number];
 
 export function ReportsClientWrapper({ today }: { today: string }) {
   return <ReportsClient today={today} />;
@@ -45,7 +49,7 @@ export function ReportsClient({ today }: { today: string }) {
           <TabsTrigger value="warehouse" className="data-[state=active]:bg-white data-[state=active]:text-amber-700 data-[state=active]:shadow-sm rounded-full px-4 py-2 text-sm font-medium">{t.reports.warehouse}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="mt-6"><OverviewTab today={today} t={t} /></TabsContent>
+        <TabsContent value="overview" className="mt-6"><OverviewTab key={today} today={today} t={t} /></TabsContent>
         <TabsContent value="invoices" className="mt-6"><InvoiceTab today={today} t={t} /></TabsContent>
         <TabsContent value="sold" className="mt-6"><SoldItemsTab today={today} t={t} /></TabsContent>
         <TabsContent value="revenue" className="mt-6"><RevenueTab today={today} t={t} /></TabsContent>
@@ -58,20 +62,21 @@ export function ReportsClient({ today }: { today: string }) {
 
 // ======================== MODE SELECTOR ========================
 
-function ModeSelector({ mode, setMode, date, setDate, startDate, setStartDate, endDate, setEndDate, onExport, exporting, label, t }: {
+function ModeSelector({ mode, setMode, date, setDate, startDate, setStartDate, endDate, setEndDate, onFilterChange, onExport, exporting, label, t }: {
   mode: string; setMode: (v: string) => void;
   date: string; setDate: (v: string) => void;
   startDate: string; setStartDate: (v: string) => void;
   endDate: string; setEndDate: (v: string) => void;
+  onFilterChange: () => void;
   onExport: () => void; exporting: boolean; label: string;
-  t: any;
+  t: Dictionary;
 }) {
   return (
     <div className="section-amber space-y-4">
       <div className="flex flex-wrap items-end gap-4">
         <div className="space-y-1">
           <Label className="text-xs text-gray-500 uppercase tracking-wider">{t.reports.filter}</Label>
-          <Select value={mode} onValueChange={(v) => setMode(v ?? "day")}>
+          <Select value={mode} onValueChange={(v) => { onFilterChange(); setMode(v ?? "day"); }}>
             <SelectTrigger className="h-10 rounded-lg w-44">
               <SelectValue />
             </SelectTrigger>
@@ -89,22 +94,22 @@ function ModeSelector({ mode, setMode, date, setDate, startDate, setStartDate, e
           <>
             <div className="space-y-1">
               <Label className="text-xs text-gray-500 uppercase tracking-wider">{t.reports.fromDate}</Label>
-              <Input type="date" className="h-10 rounded-lg w-44" value={startDate} onChange={e => setStartDate(e.target.value)} />
+              <Input type="date" className="h-10 rounded-lg w-44" value={startDate} onChange={e => { onFilterChange(); setStartDate(e.target.value); }} />
             </div>
             <div className="space-y-1">
               <Label className="text-xs text-gray-500 uppercase tracking-wider">{t.reports.toDate}</Label>
-              <Input type="date" className="h-10 rounded-lg w-44" value={endDate} onChange={e => setEndDate(e.target.value)} />
+              <Input type="date" className="h-10 rounded-lg w-44" value={endDate} onChange={e => { onFilterChange(); setEndDate(e.target.value); }} />
             </div>
           </>
         ) : (["week", "month", "year"].includes(mode)) ? (
           <div className="space-y-1">
             <Label className="text-xs text-gray-500 uppercase tracking-wider">{t.reports.referenceDate}</Label>
-            <Input type="date" className="h-10 rounded-lg w-44" value={date} onChange={e => setDate(e.target.value)} />
+            <Input type="date" className="h-10 rounded-lg w-44" value={date} onChange={e => { onFilterChange(); setDate(e.target.value); }} />
           </div>
         ) : (
           <div className="space-y-1">
             <Label className="text-xs text-gray-500 uppercase tracking-wider">{t.reports.referenceDate}</Label>
-            <Input type="date" className="h-10 rounded-lg w-44" value={date} onChange={e => setDate(e.target.value)} />
+            <Input type="date" className="h-10 rounded-lg w-44" value={date} onChange={e => { onFilterChange(); setDate(e.target.value); }} />
           </div>
         )}
 
@@ -130,17 +135,28 @@ function exportExcel(type: string, mode: string, date: string, startDate: string
 
 // ======================== OVERVIEW TAB ========================
 
-function OverviewTab({ today, t }: { today: string; t: any }) {
-  const [report, setReport] = useState<any>(null);
-  const [topProducts, setTopProducts] = useState<any[]>([]);
+function OverviewTab({ today, t }: { today: string; t: Dictionary }) {
+  const [report, setReport] = useState<DailyReport | null>(null);
+  const [topProducts, setTopProducts] = useState<TopProduct[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    (async () => {
-      setLoading(true);
-      const [rep, top] = await Promise.all([getDailyReport(today), getTopProducts(today)]);
-      setReport(rep); setTopProducts(top); setLoading(false);
+    let active = true;
+    void (async () => {
+      try {
+        const [rep, top] = await Promise.all([getDailyReport(today), getTopProducts(today)]);
+        if (!active) return;
+        setReport(rep);
+        setTopProducts(top);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the daily report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
     })();
+    return () => { active = false; };
   }, [today]);
 
   if (loading) return <div className="text-center text-gray-400 py-16">{t.reports.loading}</div>;
@@ -148,7 +164,7 @@ function OverviewTab({ today, t }: { today: string; t: any }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-gray-500">{new Date(today).toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric", year: "numeric" })}</p>
+      <p className="text-sm text-gray-500">{new Date(today).toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "numeric", year: "numeric" })}</p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
@@ -169,7 +185,7 @@ function OverviewTab({ today, t }: { today: string; t: any }) {
           <h3 className="text-sm font-semibold text-gray-900 mb-4">{t.reports.byPaymentMethod}</h3>
           {Object.keys(report.paymentMethods).length === 0 ? <p className="text-sm text-gray-400">{t.reports.noData}</p> : (
             <div className="space-y-2">{Object.entries(report.paymentMethods).map(([method, amount]) => (
-              <div key={method} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 border border-gray-200"><span className="text-sm font-medium">{method}</span><span className="text-sm font-mono font-bold">{fmt(amount as number)}đ</span></div>
+              <div key={method} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 border border-gray-200"><span className="text-sm font-medium">{method}</span><span className="text-sm font-mono font-bold">{fmt(amount)}đ</span></div>
             ))}</div>
           )}
         </div>
@@ -191,27 +207,35 @@ function OverviewTab({ today, t }: { today: string; t: any }) {
 
 // ======================== INVOICE TAB ========================
 
-function InvoiceTab({ today, t }: { today: string; t: any }) {
+function InvoiceTab({ today, t }: { today: string; t: Dictionary }) {
   const [mode, setMode] = useState("day");
   const [date, setDate] = useState(today);
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
   const [data, setData] = useState<InvoiceReport | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const d = await getInvoiceReport(mode, date, startDate, endDate);
-    setData(d);
-    setLoading(false);
-  }, [mode, date, startDate, endDate]);
-
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const d = await getInvoiceReport(mode, date, startDate, endDate);
+        if (active) setData(d);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the invoice report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [mode, date, startDate, endDate, t.common.error]);
 
   return (
     <div className="space-y-6">
-      <ModeSelector mode={mode} setMode={setMode} date={date} setDate={setDate} startDate={startDate} setStartDate={setStartDate} endDate={endDate} setEndDate={setEndDate} onExport={() => { setExporting(true); exportExcel("invoices", mode, date, startDate, endDate); setTimeout(() => setExporting(false), 2000); }} exporting={exporting} label={t.reports.invoices} t={t} />
+      <ModeSelector mode={mode} setMode={setMode} date={date} setDate={setDate} startDate={startDate} setStartDate={setStartDate} endDate={endDate} setEndDate={setEndDate} onFilterChange={() => setLoading(true)} onExport={() => { setExporting(true); exportExcel("invoices", mode, date, startDate, endDate); setTimeout(() => setExporting(false), 2000); }} exporting={exporting} label={t.reports.invoices} t={t} />
 
       {loading ? <p className="text-center text-gray-400 py-16">{t.reports.loading}</p> : !data ? <p className="text-center text-gray-400 py-16">{t.reports.noData}</p> : (
         <>
@@ -249,7 +273,7 @@ function InvoiceTab({ today, t }: { today: string; t: any }) {
                       <td className="p-3 text-right font-mono">{fmt(o.discountAmount)}</td><td className="p-3 text-right font-mono">{fmt(o.serviceCharge)}</td>
                       <td className="p-3 text-right font-mono font-bold">{fmt(o.totalAmount)}</td>
                       <td className="p-3 text-xs text-gray-500 max-w-40 truncate">{o.paymentMethods}</td>
-                      <td className="p-3">{o.closedAt ? new Date(o.closedAt).toLocaleDateString("vi-VN") : ""}</td>
+                      <td className="p-3">{o.closedAt ? new Date(o.closedAt).toLocaleDateString("en-US") : ""}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -265,27 +289,35 @@ function InvoiceTab({ today, t }: { today: string; t: any }) {
 
 // ======================== SOLD ITEMS TAB ========================
 
-function SoldItemsTab({ today, t }: { today: string; t: any }) {
+function SoldItemsTab({ today, t }: { today: string; t: Dictionary }) {
   const [mode, setMode] = useState("day");
   const [date, setDate] = useState(today);
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
   const [data, setData] = useState<SoldItemsReport | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const d = await getSoldItemsReport(mode, date, startDate, endDate);
-    setData(d);
-    setLoading(false);
-  }, [mode, date, startDate, endDate]);
-
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const d = await getSoldItemsReport(mode, date, startDate, endDate);
+        if (active) setData(d);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the sold items report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [mode, date, startDate, endDate, t.common.error]);
 
   return (
     <div className="space-y-6">
-      <ModeSelector mode={mode} setMode={setMode} date={date} setDate={setDate} startDate={startDate} setStartDate={setStartDate} endDate={endDate} setEndDate={setEndDate} onExport={() => { setExporting(true); exportExcel("sold-items", mode, date, startDate, endDate); setTimeout(() => setExporting(false), 2000); }} exporting={exporting} label={t.reports.soldItems} t={t} />
+      <ModeSelector mode={mode} setMode={setMode} date={date} setDate={setDate} startDate={startDate} setStartDate={setStartDate} endDate={endDate} setEndDate={setEndDate} onFilterChange={() => setLoading(true)} onExport={() => { setExporting(true); exportExcel("sold-items", mode, date, startDate, endDate); setTimeout(() => setExporting(false), 2000); }} exporting={exporting} label={t.reports.soldItems} t={t} />
 
       {loading ? <p className="text-center text-gray-400 py-16">{t.reports.loading}</p> : !data ? <p className="text-center text-gray-400 py-16">{t.reports.noData}</p> : (
         <>
@@ -335,27 +367,35 @@ function SoldItemsTab({ today, t }: { today: string; t: any }) {
 
 // ======================== REVENUE TAB ========================
 
-function RevenueTab({ today, t }: { today: string; t: any }) {
+function RevenueTab({ today, t }: { today: string; t: Dictionary }) {
   const [mode, setMode] = useState("day");
   const [date, setDate] = useState(today);
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
   const [data, setData] = useState<RevenueReport | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const d = await getRevenueReport(mode, date, startDate, endDate);
-    setData(d);
-    setLoading(false);
-  }, [mode, date, startDate, endDate]);
-
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const d = await getRevenueReport(mode, date, startDate, endDate);
+        if (active) setData(d);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the revenue report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [mode, date, startDate, endDate, t.common.error]);
 
   return (
     <div className="space-y-6">
-      <ModeSelector mode={mode} setMode={setMode} date={date} setDate={setDate} startDate={startDate} setStartDate={setStartDate} endDate={endDate} setEndDate={setEndDate} onExport={() => { setExporting(true); exportExcel("revenue", mode, date, startDate, endDate); setTimeout(() => setExporting(false), 2000); }} exporting={exporting} label={t.reports.revenue} t={t} />
+      <ModeSelector mode={mode} setMode={setMode} date={date} setDate={setDate} startDate={startDate} setStartDate={setStartDate} endDate={endDate} setEndDate={setEndDate} onFilterChange={() => setLoading(true)} onExport={() => { setExporting(true); exportExcel("revenue", mode, date, startDate, endDate); setTimeout(() => setExporting(false), 2000); }} exporting={exporting} label={t.reports.revenue} t={t} />
 
       {loading ? <p className="text-center text-gray-400 py-16">{t.reports.loading}</p> : !data ? <p className="text-center text-gray-400 py-16">{t.reports.noData}</p> : (
         <>
@@ -407,7 +447,7 @@ function RevenueTab({ today, t }: { today: string; t: any }) {
                 </tr></thead>
                 <tbody>{data.days.map((d, i) => (
                   <tr key={i} className="border-b border-gray-100 hover:bg-amber-50/30">
-                    <td className="p-3 font-medium">{new Date(d.date).toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit" })}</td>
+                    <td className="p-3 font-medium">{new Date(d.date).toLocaleDateString("en-US", { weekday: "short", day: "2-digit", month: "2-digit" })}</td>
                     <td className="p-3 text-right">{d.orders}</td><td className="p-3 text-right font-mono">{fmt(d.subtotal)}</td>
                     <td className="p-3 text-right font-mono">{fmt(d.vat)}</td><td className="p-3 text-right font-mono">{fmt(d.excise)}</td>
                     <td className="p-3 text-right font-mono">{fmt(d.discount)}</td><td className="p-3 text-right font-mono">{fmt(d.service)}</td>
@@ -425,27 +465,35 @@ function RevenueTab({ today, t }: { today: string; t: any }) {
 
 // ======================== INGREDIENT TAB ========================
 
-function IngredientTab({ today, t }: { today: string; t: any }) {
+function IngredientTab({ today, t }: { today: string; t: Dictionary }) {
   const [mode, setMode] = useState("month");
   const [date, setDate] = useState(today);
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
   const [data, setData] = useState<IngredientReport | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const d = await getIngredientReport(mode, date, startDate, endDate);
-    setData(d);
-    setLoading(false);
-  }, [mode, date, startDate, endDate]);
-
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const d = await getIngredientReport(mode, date, startDate, endDate);
+        if (active) setData(d);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the ingredient report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [mode, date, startDate, endDate, t.common.error]);
 
   return (
     <div className="space-y-6">
-      <ModeSelector mode={mode} setMode={setMode} date={date} setDate={setDate} startDate={startDate} setStartDate={setStartDate} endDate={endDate} setEndDate={setEndDate} onExport={() => { setExporting(true); exportExcel("ingredients", mode, date, startDate, endDate); setTimeout(() => setExporting(false), 2000); }} exporting={exporting} label={t.reports.ingredients} t={t} />
+      <ModeSelector mode={mode} setMode={setMode} date={date} setDate={setDate} startDate={startDate} setStartDate={setStartDate} endDate={endDate} setEndDate={setEndDate} onFilterChange={() => setLoading(true)} onExport={() => { setExporting(true); exportExcel("ingredients", mode, date, startDate, endDate); setTimeout(() => setExporting(false), 2000); }} exporting={exporting} label={t.reports.ingredients} t={t} />
 
       {loading ? <p className="text-center text-gray-400 py-16">{t.reports.loading}</p> : !data ? <p className="text-center text-gray-400 py-16">{t.reports.noData}</p> : (
         <>
@@ -464,7 +512,7 @@ function IngredientTab({ today, t }: { today: string; t: any }) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Nhập theo NCC */}
+            {/* Stock-in by supplier */}
             <div className="section-amber">
               <h3 className="text-sm font-semibold text-gray-900 mb-4">{t.inventory.stockIn} {t.settings.suppliers.toLowerCase()}</h3>
               {Object.keys(data.stockInSummary.bySupplier).length === 0 ? <p className="text-sm text-gray-400">{t.reports.noData}</p> : (
@@ -473,7 +521,7 @@ function IngredientTab({ today, t }: { today: string; t: any }) {
                 ))}</div>
               )}
             </div>
-            {/* Xuất theo lý do */}
+            {/* Stock-out by reason */}
             <div className="section-amber">
               <h3 className="text-sm font-semibold text-gray-900 mb-4">{t.inventory.stockOut} {t.inventory.reason.toLowerCase()}</h3>
               {Object.keys(data.stockOutSummary.byReason).length === 0 ? <p className="text-sm text-gray-400">{t.reports.noData}</p> : (
@@ -494,10 +542,10 @@ function IngredientTab({ today, t }: { today: string; t: any }) {
                   <th className="text-left p-3">{t.settings.ingredients}</th><th className="text-right p-3">{t.inventory.quantity}</th><th className="text-right p-3">{t.inventory.unitPrice}</th>
                   <th className="text-right p-3">{t.inventory.totalPrice}</th>
                 </tr></thead>
-                <tbody>{data.stockIns.slice(0, 100).flatMap(si => si.items.map((item: any, idx: number) => (
+                <tbody>{data.stockIns.slice(0, 100).flatMap(si => si.items.map((item, idx) => (
                   <tr key={`${si.id}-${idx}`} className="border-b border-gray-100 hover:bg-amber-50/30">
                     <td className="p-3 font-mono text-xs text-amber-700">{idx === 0 ? si.code : ""}</td>
-                    <td className="p-3">{idx === 0 ? new Date(si.createdAt).toLocaleDateString("vi-VN") : ""}</td>
+                    <td className="p-3">{idx === 0 ? new Date(si.createdAt).toLocaleDateString("en-US") : ""}</td>
                     <td className="p-3">{idx === 0 ? (si.supplier || "—") : ""}</td>
                     <td className="p-3">{item.ingredient.name}</td>
                     <td className="p-3 text-right font-mono">{item.quantity}</td>
@@ -519,9 +567,9 @@ function IngredientTab({ today, t }: { today: string; t: any }) {
                   <th className="text-left p-3 font-semibold">{t.inventory.date}</th><th className="text-left p-3">{t.settings.ingredients}</th><th className="text-right p-3">{t.inventory.quantity}</th>
                   <th className="text-left p-3">{t.inventory.reason}</th><th className="text-left p-3">{t.inventory.staff}</th><th className="text-left p-3">{t.inventory.note}</th>
                 </tr></thead>
-                <tbody>{data.stockOuts.map((so: any) => (
+                <tbody>{data.stockOuts.map(so => (
                   <tr key={so.id} className="border-b border-gray-100 hover:bg-amber-50/30">
-                    <td className="p-3">{new Date(so.createdAt).toLocaleDateString("vi-VN")}</td>
+                    <td className="p-3">{new Date(so.createdAt).toLocaleDateString("en-US")}</td>
                     <td className="p-3">{so.ingredient?.name || "—"}</td>
                     <td className="p-3 text-right font-mono">{so.quantity}</td>
                     <td className="p-3"><span className="inline-flex text-xs bg-gray-100 rounded-lg px-2.5 py-1 font-medium">{so.reason}</span></td>
@@ -555,7 +603,7 @@ function IngredientTab({ today, t }: { today: string; t: any }) {
                     <td className={`p-3 text-right font-mono font-bold ${ing.currentStock <= ing.minStock && ing.minStock > 0 ? "text-amber-600" : ""}`}>{fmt(ing.currentStock)}</td>
                     <td className="p-3 text-right text-gray-500">{fmt(ing.minStock)}</td>
                     <td className="p-3 text-right font-mono">{fmt(ing.costPerBaseUnit)}</td>
-                    <td className="p-3 text-xs text-gray-500">{ing.recipes?.map((r: any) => r.product.name).join(", ") || "—"}</td>
+                    <td className="p-3 text-xs text-gray-500">{ing.recipes?.map(r => r.product.name).join(", ") || "—"}</td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -569,14 +617,27 @@ function IngredientTab({ today, t }: { today: string; t: any }) {
 
 // ======================== WAREHOUSE TAB ========================
 
-function WarehouseTab({ today: _today, t }: { today: string; t: any }) {
+function WarehouseTab({ today: _today, t }: { today: string; t: Dictionary }) {
   const [data, setData] = useState<WarehouseReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
-    (async () => { setLoading(true); const d = await getWarehouseReport(); setData(d); setLoading(false); })();
-  }, []);
+    let active = true;
+    void (async () => {
+      try {
+        const d = await getWarehouseReport();
+        if (active) setData(d);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load the warehouse report", error);
+        toast.error(t.common.error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [t.common.error]);
 
   return (
     <div className="space-y-6">
@@ -646,7 +707,7 @@ function WarehouseTab({ today: _today, t }: { today: string; t: any }) {
                     <td className={`p-3 text-right font-mono font-bold ${ing.currentStock <= 0 && ing.minStock > 0 ? "text-red-600" : ing.currentStock <= ing.minStock ? "text-amber-600" : ""}`}>{fmt(ing.currentStock)}</td>
                     <td className="p-3 text-right text-gray-500">{fmt(ing.minStock)}</td><td className="p-3 text-right font-mono">{fmt(ing.costPerBaseUnit)}</td>
                     <td className="p-3 text-right font-mono font-bold">{fmt(ing.currentStock * ing.costPerBaseUnit)}</td>
-                    <td className="p-3 text-xs text-gray-500">{ing.recipes?.map((r: any) => r.product.name).join(", ") || "—"}</td>
+                    <td className="p-3 text-xs text-gray-500">{ing.recipes?.map(r => r.product.name).join(", ") || "—"}</td>
                     <td className="p-3 text-xs">{ing.supplier || "—"}</td>
                   </tr>
                 ))}</tbody>

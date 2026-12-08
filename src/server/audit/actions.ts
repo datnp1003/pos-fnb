@@ -63,7 +63,7 @@ export async function getOrderLogs(orderId?: string, limit = 50) {
   });
 }
 
-// Hook vào Auth.js -> log login
+// Hook into Auth.js to log sign-ins.
 export async function onSignIn(userId: string, username: string, ip?: string, userAgent?: string) {
   await logLogin({ userId, username, ip, userAgent, success: true });
 }
