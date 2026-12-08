@@ -8,26 +8,32 @@ import { Pencil, Trash2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
 
-type Column = {
-  key: string;
+type ColumnType = "text" | "number" | "percent";
+type DataTableColumn<Row> = {
+  key: Extract<keyof Row, string>;
   label: string;
-  type?: "text" | "number" | "percent";
+  type?: ColumnType;
 };
 
-type ActionFn = (...args: any[]) => Promise<any>;
-
-type Props = {
-  data: any[];
-  columns: Column[];
-  onCreate?: ActionFn;
-  onUpdate?: ActionFn;
-  onDelete?: ActionFn;
+type FormData<Columns extends readonly { key: string; type?: ColumnType }[]> = {
+  [ColumnConfig in Columns[number] as ColumnConfig["key"]]:
+    ColumnConfig["type"] extends "number" | "percent" ? number : string;
 };
 
-export function DataTable({ data, columns, onCreate, onUpdate, onDelete }: Props) {
+type Props<Row extends { id: string }, Columns extends readonly DataTableColumn<Row>[]> = {
+  data: Row[];
+  columns: Columns;
+  onCreate?: (data: FormData<Columns>) => Promise<unknown>;
+  onUpdate?: (id: string, data: FormData<Columns>) => Promise<unknown>;
+  onDelete?: (id: string) => Promise<unknown>;
+};
+
+export function DataTable<Row extends { id: string }, const Columns extends readonly DataTableColumn<Row>[]>({
+  data, columns, onCreate, onUpdate, onDelete,
+}: Props<Row, Columns>) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<any>(null);
+  const [editing, setEditing] = useState<Row | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
 
@@ -39,26 +45,34 @@ export function DataTable({ data, columns, onCreate, onUpdate, onDelete }: Props
     setOpen(true);
   }
 
-  function openEdit(row: any) {
+  function openEdit(row: Row) {
     setEditing(row);
     const init: Record<string, string> = {};
     columns.forEach(c => {
-      let val = row[c.key];
-      if (c.type === "percent") val = ((val ?? 0) * 100).toString();
-      init[c.key] = val?.toString() ?? "";
+      const value = row[c.key];
+      init[c.key] = c.type === "percent" && typeof value === "number"
+        ? String(value * 100)
+        : value == null ? "" : String(value);
     });
     setForm(init);
     setOpen(true);
   }
 
   function save() {
+    const payload = Object.fromEntries(columns.map(column => {
+      const value = form[column.key] ?? "";
+      if (column.type === "number") return [column.key, value === "" ? 0 : Number(value)];
+      if (column.type === "percent") return [column.key, value === "" ? 0 : Number(value) / 100];
+      return [column.key, value];
+    })) as FormData<Columns>;
+
     startTransition(async () => {
       try {
         if (editing && onUpdate) {
-          await onUpdate(editing.id, form);
+          await onUpdate(editing.id, payload);
           toast.success(t.common.success);
         } else if (onCreate) {
-          await onCreate(form);
+          await onCreate(payload);
           toast.success(t.common.success);
         }
         setOpen(false);
@@ -106,11 +120,17 @@ export function DataTable({ data, columns, onCreate, onUpdate, onDelete }: Props
             {data.map(row => (
               <tr key={row.id} className="hover:bg-amber-50/30 transition-colors">
                 {columns.map((c, ci) => {
-                  let val = row[c.key];
-                  if (c.type === "percent") val = ((val ?? 0) * 100).toFixed(0) + "%";
+                  const value = row[c.key];
+                  const displayValue = c.type === "percent" && typeof value === "number"
+                    ? `${(value * 100).toFixed(0)}%`
+                    : value instanceof Date
+                      ? value.toLocaleDateString("en-US")
+                      : typeof value === "string" || typeof value === "number"
+                        ? value
+                        : value == null ? undefined : String(value);
                   return (
                     <td key={c.key} className={`px-4 py-3 ${ci === 0 ? "font-semibold text-gray-900" : "text-gray-500"} ${c.key === "email" ? "text-sm font-mono" : ""}`}>
-                      {val || <span className="text-gray-300 italic">—</span>}
+                      {displayValue === undefined || displayValue === "" ? <span className="text-gray-300 italic">—</span> : displayValue}
                     </td>
                   );
                 })}

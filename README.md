@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Next.js-16-black" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/Prisma-SQLite-blue" alt="Prisma + SQLite" />
-  <img src="https://img.shields.io/badge/i18n-5%20languages-orange" alt="5 languages" />
+  <img src="https://img.shields.io/badge/language-English%20only-orange" alt="English only" />
 </p>
 
 ---
@@ -68,10 +68,8 @@ POS-F&B is a **complete restaurant management system** built with Next.js. It ha
 - **Visual Template Editor** — drag & drop toggle for header/body/footer fields
 - **Separate ORDER vs BILL templates** — kitchen tickets show only items×qty (no money); bills show full header/footer with prices
 
-### 🌐 Multi-Language (i18n)
-- 🇻🇳 Tiếng Việt | 🇬🇧 English | 🇨🇳 中文 | 🇰🇷 한국어 | 🇯🇵 日本語
-- Switch language from header or login page
-- LocalStorage persistence
+### 🌐 Language
+- English-only interface across the application
 
 ### ⚙️ System Modules
 - Toggle individual modules on/off (Orders, Inventory, Reports, Karaoke, KDS)
@@ -98,7 +96,7 @@ POS-F&B is a **complete restaurant management system** built with Next.js. It ha
 | **PDF/Screenshots** | Puppeteer |
 | **Charts** | Recharts |
 | **Toast** | Sonner |
-| **i18n** | Custom context + provider (5 languages) |
+| **Language** | English-only interface |
 | **Printing** | TCP sockets (server) / Web Bluetooth API (client) |
 | **Package Manager** | npm |
 
@@ -179,7 +177,7 @@ pos-fnb/
 │   │       ├── reports/      # 5 report types + Excel export
 │   │       └── settings/     # 20+ config pages
 │   ├── server/              # Server actions (Prisma queries)
-│   ├── i18n/                # 5-language dictionaries
+│   ├── i18n/                # English-only dictionary
 │   ├── hooks/               # React hooks (useBluetoothPrinter)
 │   ├── components/ui/       # shadcn/ui components
 │   └── lib/                 # Utilities (db, auth, utils)
@@ -190,19 +188,9 @@ pos-fnb/
 
 ---
 
-## 🌍 Internationalization
+## 🌍 Language Support
 
-POS-F&B supports 5 languages out of the box:
-
-| Language | Code | Coverage |
-|----------|------|----------|
-| 🇻🇳 Tiếng Việt | `vi` | 100% (reference) |
-| 🇬🇧 English | `en` | 100% |
-| 🇨🇳 中文 | `zh` | 100% |
-| 🇰🇷 한국어 | `ko` | 100% |
-| 🇯🇵 日本語 | `ja` | 100% |
-
-To add a new language: copy `src/i18n/vi.ts` → translate values → register in `src/i18n/dictionaries.ts`.
+The application interface is English-only. Dates and numbers use the `en-US` format.
 
 ---
 
@@ -217,7 +205,6 @@ Contributions are welcome! Here's how:
 5. Open a Pull Request
 
 ### What we need help with
-- Translations for more languages
 - Payment gateway integrations (VNPay, Stripe, PayPal)
 - Receipt printer ESC/POS protocol improvements
 - Unit & E2E tests

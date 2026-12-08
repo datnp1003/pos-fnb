@@ -29,21 +29,21 @@ export function CurrenciesManager({ currencies }: { currencies: Currency[] }) {
   }
 
   function del(id: string) {
-    if (!confirm("Xóa tiền tệ này?")) return;
+    if (!confirm("Delete this currency?")) return;
     start(async () => { await deleteCurrency(id); toast.success(t.common.success); });
   }
 
   return (
     <div className="space-y-4">
-      <button onClick={openNew} className="btn-pos-secondary text-sm gap-1"><Plus className="h-4 w-4" /> Thêm tiền tệ</button>
+      <button onClick={openNew} className="btn-pos-secondary text-sm gap-1"><Plus className="h-4 w-4" /> Add currency</button>
       <div className="border border-gray-200 rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead><tr className="bg-gray-50 border-b border-gray-200">
-            <th className="text-left p-3 font-semibold">Ký hiệu</th>
-            <th className="text-left p-3">Mã</th>
-            <th className="text-left p-3">Tên</th>
-            <th className="text-right p-3">Tỷ giá</th>
-            <th className="text-center p-3">Chính</th>
+            <th className="text-left p-3 font-semibold">Symbol</th>
+            <th className="text-left p-3">Code</th>
+            <th className="text-left p-3">Name</th>
+            <th className="text-right p-3">Rate</th>
+            <th className="text-center p-3">Default</th>
             <th className="text-right p-3"></th>
           </tr></thead>
           <tbody>
@@ -59,7 +59,7 @@ export function CurrenciesManager({ currencies }: { currencies: Currency[] }) {
                 </td>
               </tr>
             ))}
-            {currencies.length === 0 && <tr><td colSpan={6} className="text-center py-8 text-gray-400">Chưa có tiền tệ nào</td></tr>}
+            {currencies.length === 0 && <tr><td colSpan={6} className="text-center py-8 text-gray-400">No currencies configured yet.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -68,17 +68,17 @@ export function CurrenciesManager({ currencies }: { currencies: Currency[] }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setOpen(false)}>
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 mx-4" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-900">{editId ? "Sửa tiền tệ" : "Thêm tiền tệ"}</h3>
+              <h3 className="text-lg font-bold text-gray-900">{editId ? "Edit currency" : "Add currency"}</h3>
               <button onClick={() => setOpen(false)} className="p-1 rounded-lg hover:bg-gray-100"><X className="h-4 w-4 text-gray-400" /></button>
             </div>
             <div className="space-y-3">
-              <div><label className="text-sm font-medium text-gray-700 block mb-1">Mã (code)</label><input className="w-full h-11 px-4 rounded-lg border border-gray-200 text-sm" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="VND" /></div>
-              <div><label className="text-sm font-medium text-gray-700 block mb-1">Tên</label><input className="w-full h-11 px-4 rounded-lg border border-gray-200 text-sm" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Việt Nam Đồng" /></div>
-              <div><label className="text-sm font-medium text-gray-700 block mb-1">Ký hiệu</label><input className="w-full h-11 px-4 rounded-lg border border-gray-200 text-sm" value={form.symbol} onChange={e => setForm(f => ({ ...f, symbol: e.target.value }))} placeholder="₫" /></div>
-              <div><label className="text-sm font-medium text-gray-700 block mb-1">Tỷ giá (so với tiền tệ chính)</label><input type="number" step="0.000001" className="w-full h-11 px-4 rounded-lg border border-gray-200 text-sm" value={form.rate} onChange={e => setForm(f => ({ ...f, rate: e.target.value }))} /></div>
+              <div><label className="text-sm font-medium text-gray-700 block mb-1">Code</label><input className="w-full h-11 px-4 rounded-lg border border-gray-200 text-sm" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="VND" /></div>
+              <div><label className="text-sm font-medium text-gray-700 block mb-1">Name</label><input className="w-full h-11 px-4 rounded-lg border border-gray-200 text-sm" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Vietnamese Dong" /></div>
+              <div><label className="text-sm font-medium text-gray-700 block mb-1">Symbol</label><input className="w-full h-11 px-4 rounded-lg border border-gray-200 text-sm" value={form.symbol} onChange={e => setForm(f => ({ ...f, symbol: e.target.value }))} placeholder="₫" /></div>
+              <div><label className="text-sm font-medium text-gray-700 block mb-1">Rate (relative to the default currency)</label><input type="number" step="0.000001" className="w-full h-11 px-4 rounded-lg border border-gray-200 text-sm" value={form.rate} onChange={e => setForm(f => ({ ...f, rate: e.target.value }))} /></div>
               <label className="flex items-center gap-2 text-sm cursor-pointer">
                 <input type="checkbox" checked={form.isDefault} onChange={e => setForm(f => ({ ...f, isDefault: e.target.checked }))} className="h-4 w-4 accent-amber-500" />
-                Đặt làm tiền tệ chính
+                Set as the default currency
               </label>
             </div>
             <div className="flex gap-3 mt-4">

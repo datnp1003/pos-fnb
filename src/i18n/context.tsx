@@ -1,48 +1,24 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { Locale } from "./index";
 import { getDictionary, type Dictionary } from "./dictionaries";
 
-const I18nContext = createContext<{
+type I18nValue = {
   locale: Locale;
-  setLocale: (l: Locale) => void;
   t: Dictionary;
-}>({
-  locale: "vi",
-  setLocale: () => {},
-  t: getDictionary("vi"),
-});
+};
 
-const STORAGE_KEY = "pos-locale";
+const englishValue: I18nValue = {
+  locale: "en",
+  t: getDictionary("en"),
+};
+
+const I18nContext = createContext<I18nValue>(englishValue);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("vi");
-  const [t, setT] = useState<Dictionary>(getDictionary("vi"));
-
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY) as Locale | null;
-    const cookieLocale = document.cookie.split("; ").find(r => r.startsWith("pos-locale="))?.split("=")[1];
-    if (stored && ["vi", "en", "zh", "ko", "ja"].includes(stored)) {
-      setLocaleState(stored);
-      setT(getDictionary(stored));
-      // Set cookie on initial load so server components can pick up the locale
-      if (cookieLocale !== stored) {
-        document.cookie = `pos-locale=${stored};path=/;max-age=31536000;SameSite=Lax`;
-      }
-    }
-  }, []);
-
-  const setLocale = useCallback((l: Locale) => {
-    setLocaleState(l);
-    setT(getDictionary(l));
-    localStorage.setItem(STORAGE_KEY, l);
-    // Set cookie so server components can read locale
-    document.cookie = `pos-locale=${l};path=/;max-age=31536000;SameSite=Lax`;
-  }, []);
-
   return (
-    <I18nContext.Provider value={{ locale, setLocale, t }}>
+    <I18nContext.Provider value={englishValue}>
       {children}
     </I18nContext.Provider>
   );

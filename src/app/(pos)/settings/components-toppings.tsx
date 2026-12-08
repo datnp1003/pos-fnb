@@ -14,7 +14,7 @@ import { useI18n } from "@/i18n/context";
 
 type Group = { id: string; name: string; type: string; toppings: Topping[]; _count: { toppings: number } };
 type Topping = { id: string; name: string; price: number; toppingGroupId: string };
-type ActionFn = (...args: any[]) => Promise<any>;
+type SettingsActions = typeof import("@/server/settings/actions");
 type Cat = { id: string; name: string };
 type ProductInfo = { id: string; name: string; categoryId: string; category?: { name: string } | null; toppingGroups?: { toppingGroup: { id: string } }[] };
 
@@ -22,10 +22,16 @@ export function ToppingsManager({
   groups, createGroup, updateGroup, deleteGroup, createTopping, updateTopping, deleteTopping,
   categories, products, linkToppingGroup, unlinkToppingGroup,
 }: {
-  groups: Group[]; createGroup: ActionFn; updateGroup: ActionFn; deleteGroup: ActionFn;
-  createTopping: ActionFn; updateTopping: ActionFn; deleteTopping: ActionFn;
+  groups: Group[];
+  createGroup: SettingsActions["createToppingGroup"];
+  updateGroup: SettingsActions["updateToppingGroup"];
+  deleteGroup: SettingsActions["deleteToppingGroup"];
+  createTopping: SettingsActions["createTopping"];
+  updateTopping: SettingsActions["updateTopping"];
+  deleteTopping: SettingsActions["deleteTopping"];
   categories: Cat[]; products: ProductInfo[];
-  linkToppingGroup: ActionFn; unlinkToppingGroup: ActionFn;
+  linkToppingGroup: SettingsActions["linkProductToppingGroup"];
+  unlinkToppingGroup: SettingsActions["unlinkProductToppingGroup"];
 }) {
   const { t } = useI18n();
   const [pending, start] = useTransition();
@@ -36,7 +42,7 @@ export function ToppingsManager({
   const [gForm, setGForm] = useState({ name: "", type: "SINGLE" });
   const [tForm, setTForm] = useState({ name: "", price: "0", toppingGroupId: "" });
 
-  function doAct(fn: ActionFn, ...args: any[]) {
+  function doAct<Args extends unknown[]>(fn: (...args: Args) => Promise<unknown>, ...args: Args) {
     start(async () => { try { await fn(...args); toast.success(t.common.success); setOpenGroup(false); setOpenTopping(false); } catch { toast.error(t.common.error); } });
   }
 
@@ -71,7 +77,7 @@ export function ToppingsManager({
               {g.toppings.map(t => (
                 <div key={t.id} className="flex items-center gap-1 border rounded-md px-3 py-1.5 text-sm">
                   <span>{t.name}</span>
-                  {t.price > 0 && <span className="text-muted-foreground text-xs">+{t.price.toLocaleString()}đ</span>}
+                  {t.price > 0 && <span className="text-muted-foreground text-xs">+{t.price.toLocaleString("en-US")}đ</span>}
                   <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => { setEditTopping(t); setTForm({ name: t.name, price: t.price.toString(), toppingGroupId: t.toppingGroupId }); setOpenTopping(true); }}><Pencil className="h-2.5 w-2.5" /></Button>
                   <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => doAct(deleteTopping, t.id)}><Trash2 className="h-2.5 w-2.5 text-destructive" /></Button>
                 </div>
@@ -112,7 +118,10 @@ export function ToppingsManager({
             </div>
           </div>
           <DialogFooter>
-            <Button disabled={pending} onClick={() => doAct(editGroup ? updateGroup : createGroup, editGroup?.id, editGroup ? gForm : gForm)}>{pending ? t.common.saving : t.common.save}</Button>
+            <Button disabled={pending} onClick={() => {
+              if (editGroup) doAct(updateGroup, editGroup.id, gForm);
+              else doAct(createGroup, gForm);
+            }}>{pending ? t.common.saving : t.common.save}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -143,8 +152,8 @@ function LinkedProductsSection({
   groupId: string;
   products: ProductInfo[];
   categories: Cat[];
-  onLink: ActionFn;
-  onUnlink: ActionFn;
+  onLink: SettingsActions["linkProductToppingGroup"];
+  onUnlink: SettingsActions["unlinkProductToppingGroup"];
   pending: boolean;
   start: (fn: () => Promise<void>) => void;
 }) {

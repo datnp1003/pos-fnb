@@ -17,15 +17,16 @@ type Area = {
   tables: TableInfo[]; _count: { tables: number };
 };
 type TableInfo = { id: string; name: string; capacity: number; isKaraoke: boolean };
+type SettingsActions = typeof import("@/server/settings/actions");
 
 type Props = {
   areas: Area[];
-  createArea: Function;
-  updateArea: Function;
-  deleteArea: Function;
-  createTable: Function;
-  updateTable: Function;
-  deleteTable: Function;
+  createArea: SettingsActions["createArea"];
+  updateArea: SettingsActions["updateArea"];
+  deleteArea: SettingsActions["deleteArea"];
+  createTable: SettingsActions["createTable"];
+  updateTable: SettingsActions["updateTable"];
+  deleteTable: SettingsActions["deleteTable"];
 };
 
 export function AreasManager({ areas, createArea, updateArea, deleteArea, createTable, updateTable, deleteTable }: Props) {
@@ -60,7 +61,7 @@ export function AreasManager({ areas, createArea, updateArea, deleteArea, create
     setOpenTable(true);
   }
 
-  function doAction(fn: Function, ...args: any[]) {
+  function doAction<Args extends unknown[]>(fn: (...args: Args) => Promise<unknown>, ...args: Args) {
     startTransition(async () => { try { await fn(...args); toast.success(t.common.success); setOpenArea(false); setOpenTable(false); } catch { toast.error(t.common.error); } });
   }
 

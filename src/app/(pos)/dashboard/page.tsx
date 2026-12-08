@@ -8,15 +8,14 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { useDeviceInfo } from "@/components/shared/device-provider";
-import { LanguageSwitcher } from "@/i18n/language-switcher";
 import { getDashboardStats } from "@/server/dashboard/actions";
 
 type Stats = Awaited<ReturnType<typeof getDashboardStats>>;
 
-const fmt = (v: number) => new Intl.NumberFormat("vi-VN").format(v);
+const fmt = (v: number) => new Intl.NumberFormat("en-US").format(v);
 
 export default function DashboardPage() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { isMobile } = useDeviceInfo();
   const [stats, setStats] = useState<Stats | null>(null);
   const [pending, start] = useTransition();
@@ -37,7 +36,7 @@ export default function DashboardPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className={`${isMobile ? "text-xl" : "text-2xl"} font-bold text-gray-900`}>{t.dashboard.title}</h1>
-          <p className="text-sm text-gray-500 mt-1">{new Date().toLocaleDateString(locale === "vi" ? "vi-VN" : locale === "en" ? "en-US" : locale === "zh" ? "zh-CN" : locale === "ko" ? "ko-KR" : "ja-JP", { day: "numeric", month: "long", year: "numeric" })}</p>
+          <p className="text-sm text-gray-500 mt-1">{new Date().toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" })}</p>
         </div>
         {!isMobile && (
           <Link href="/order" className="btn-pos-primary">

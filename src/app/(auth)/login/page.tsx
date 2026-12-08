@@ -5,7 +5,6 @@ import { signIn } from "next-auth/react";
 import { toast } from "sonner";
 import Image from "next/image";
 import { useI18n } from "@/i18n/context";
-import { LanguageSwitcher } from "@/i18n/language-switcher";
 
 export default function LoginPage() {
   const { t } = useI18n();
@@ -31,11 +30,6 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-amber-50 via-white to-orange-50">
-
-      {/* Language switcher */}
-      <div className="absolute top-4 right-4 z-10">
-        <LanguageSwitcher />
-      </div>
 
       {/* Main content */}
       <div className="flex-1 flex flex-col items-center justify-center px-4">
