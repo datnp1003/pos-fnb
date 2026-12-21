@@ -3,10 +3,12 @@
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { consumeFifoStock, createBatchForStockInItem } from "./fifo";
+import { requireModule, requireWrite } from "@/lib/authz";
 
 // ============ STOCK IN ============
 
 export async function getStockIns() {
+  await requireModule("inventory", "reports");
   return db.stockIn.findMany({
     select: {
       id: true, code: true, supplier: true, totalAmount: true, note: true, createdAt: true,
@@ -24,6 +26,7 @@ export async function createStockIn(data: {
   userId: string;
   items: { ingredientId: string; quantity: number; unitPrice: number }[];
 }) {
+  await requireWrite("inventory");
   // Generate stock-in code: PN-YYYYMMDD-XXX
   const today = new Date();
   const dateStr = today.toISOString().slice(0, 10).replace(/-/g, "");
@@ -110,6 +113,7 @@ export async function createStockIn(data: {
 // ============ STOCK OUT ============
 
 export async function getStockOuts() {
+  await requireModule("inventory", "reports");
   return db.stockOut.findMany({
     include: { ingredient: true, user: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
@@ -123,6 +127,7 @@ export async function createStockOut(data: {
   userId: string;
   note?: string;
 }) {
+  await requireWrite("inventory");
   const stockOut = await db.$transaction(async (tx) => {
     const created = await tx.stockOut.create({ data });
     await consumeFifoStock(tx, {
@@ -143,6 +148,7 @@ export async function createStockOut(data: {
 // ============ INVENTORY STATUS ============
 
 export async function getInventoryStatus() {
+  await requireModule("inventory", "reports");
   return db.ingredient.findMany({
     include: {
       recipes: { include: { product: { select: { name: true } } } },
@@ -153,6 +159,7 @@ export async function getInventoryStatus() {
 }
 
 export async function getLowStockIngredients() {
+  await requireModule("inventory", "reports");
   return db.ingredient.findMany({
     where: {
       currentStock: { lte: db.ingredient.fields.minStock },
@@ -162,6 +169,7 @@ export async function getLowStockIngredients() {
 }
 
 export async function getIngredientRecipes(ingredientId: string) {
+  await requireModule("inventory", "reports");
   return db.ingredientRecipe.findMany({
     where: { ingredientId },
     include: { product: true, unit: true },
@@ -171,6 +179,7 @@ export async function getIngredientRecipes(ingredientId: string) {
 // ============ CASH REGISTER ============
 
 export async function getCashRegisters() {
+  await requireModule("cash");
   return db.cashRegister.findMany({
     include: {
       user: { select: { name: true } },
@@ -182,13 +191,16 @@ export async function getCashRegisters() {
 
 export async function openCashRegister(data: {
   openingBalance: number;
-  userId: string;
   shiftId?: string;
 }) {
+  const user = await requireModule("cash");
+  // One open register per user: checkout links cash payments to it.
+  const alreadyOpen = await db.cashRegister.findFirst({ where: { userId: user.id, status: "OPEN" }, select: { id: true } });
+  if (alreadyOpen) throw new Error("You already have an open cash register");
   const register = await db.cashRegister.create({
     data: {
       openingBalance: data.openingBalance,
-      userId: data.userId,
+      userId: user.id,
       shiftId: data.shiftId,
       status: "OPEN",
     },
@@ -199,20 +211,25 @@ export async function openCashRegister(data: {
 
 export async function closeCashRegister(registerId: string, data: {
   closingBalance: number;
-  closedBy: string;
 }) {
+  const user = await requireModule("cash");
   const register = await db.cashRegister.findUnique({
     where: { id: registerId },
     include: { transactions: true },
   });
   if (!register) throw new Error("Cash register not found");
+  if (register.status !== "OPEN") throw new Error("Cash register is already closed");
 
   // Calculate expected balance
   const pettyIncome = register.transactions.filter(t => t.type === "INCOME").reduce((s, t) => s + t.amount, 0);
   const pettyExpense = register.transactions.filter(t => t.type === "EXPENSE").reduce((s, t) => s + t.amount, 0);
 
-  // Get sales revenue during this shift
-  const salesRevenue = 0; // TODO: calculate from orders in shift time
+  // Cash taken in through sales on this register (linked at checkout).
+  const sales = await db.payment.aggregate({
+    _sum: { amount: true },
+    where: { cashRegisterId: registerId, method: "CASH", status: "COMPLETED" },
+  });
+  const salesRevenue = sales._sum.amount ?? 0;
 
   const expectedBalance = register.openingBalance + salesRevenue + pettyIncome - pettyExpense;
   const discrepancy = data.closingBalance - expectedBalance;
@@ -223,7 +240,7 @@ export async function closeCashRegister(registerId: string, data: {
       closingBalance: data.closingBalance,
       expectedBalance,
       discrepancy,
-      closedBy: data.closedBy,
+      closedBy: user.id,
       closedAt: new Date(),
       status: "CLOSED",
     },
@@ -234,6 +251,7 @@ export async function closeCashRegister(registerId: string, data: {
 // ============ PETTY TRANSACTIONS ============
 
 export async function getPettyTransactions(registerId: string) {
+  await requireModule("cash");
   return db.pettyTransaction.findMany({
     where: { cashRegisterId: registerId },
     orderBy: { createdAt: "desc" },
@@ -246,15 +264,16 @@ export async function createPettyTransaction(data: {
   category: string;
   amount: number;
   description?: string;
-  userId: string;
 }) {
-  await db.pettyTransaction.create({ data });
+  const user = await requireModule("cash");
+  await db.pettyTransaction.create({ data: { ...data, userId: user.id } });
   revalidatePath("/cash");
 }
 
 // ============ CASH FLOW ============
 
 export async function getCashFlow(date?: string) {
+  await requireModule("cash");
   const where: any = {};
   if (date) {
     const start = new Date(date);
@@ -276,19 +295,21 @@ export async function createCashFlow(data: {
   categoryId: string;
   amount: number;
   description?: string;
-  userId: string;
 }) {
-  await db.cashFlow.create({ data });
+  const user = await requireModule("cash");
+  await db.cashFlow.create({ data: { ...data, userId: user.id } });
   revalidatePath("/cash");
 }
 
 export async function getCashFlowCategories() {
+  await requireModule("cash");
   return db.cashFlowCategory.findMany({ orderBy: { sortOrder: "asc" } });
 }
 
 // ============ REPORTS ============
 
 export async function getDailyReport(date: string) {
+  await requireModule("reports", "dashboard");
   const start = new Date(date);
   start.setHours(0, 0, 0, 0);
   const end = new Date(date);
@@ -337,6 +358,7 @@ export async function getDailyReport(date: string) {
 }
 
 export async function getTopProducts(date: string) {
+  await requireModule("reports", "dashboard");
   const start = new Date(date);
   start.setHours(0, 0, 0, 0);
   const end = new Date(date);

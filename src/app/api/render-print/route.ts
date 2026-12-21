@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authErrorStatus } from "@/lib/authz";
 import { createPrintJob } from "@/server/reports/print-actions";
 
 export async function GET(req: NextRequest) {
@@ -23,6 +24,8 @@ export async function GET(req: NextRequest) {
       error: result.error,
     });
   } catch (error) {
+    const status = authErrorStatus(error);
+    if (status) return NextResponse.json({ error: "Forbidden" }, { status });
     return NextResponse.json({ error: "Failed to render print" }, { status: 500 });
   }
 }

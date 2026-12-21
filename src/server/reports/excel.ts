@@ -1,6 +1,7 @@
 "use server";
 
 import ExcelJS from "exceljs";
+import { requireModule } from "@/lib/authz";
 
 function fmt(n: number) {
   return new Intl.NumberFormat("en-US").format(n || 0);
@@ -80,6 +81,7 @@ function colWidths(ws: ExcelJS.Worksheet, widths: number[]) {
 // ======================== EXPORT FUNCTIONS ========================
 
 export async function exportInvoicesToExcel(invoices: any[], summary: any, dateFrom: string, dateTo: string) {
+  await requireModule("reports");
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Invoices");
 
@@ -141,6 +143,7 @@ export async function exportInvoicesToExcel(invoices: any[], summary: any, dateF
 }
 
 export async function exportSoldItemsToExcel(items: any[], byProduct: any[], summary: any, dateFrom: string, dateTo: string) {
+  await requireModule("reports");
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Sold Items");
 
@@ -189,6 +192,7 @@ export async function exportSoldItemsToExcel(items: any[], byProduct: any[], sum
 }
 
 export async function exportRevenueToExcel(days: any[], summary: any, expensesByCategory: any, incomeByCategory: any, dateFrom: string, dateTo: string) {
+  await requireModule("reports");
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Revenue");
 
@@ -259,6 +263,7 @@ export async function exportRevenueToExcel(days: any[], summary: any, expensesBy
 }
 
 export async function exportIngredientsToExcel(stockIns: any[], stockOuts: any[], stockInSummary: any, stockOutSummary: any, ingredients: any[], dateFrom: string, dateTo: string) {
+  await requireModule("reports");
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Ingredients");
 
@@ -358,6 +363,7 @@ export async function exportIngredientsToExcel(stockIns: any[], stockOuts: any[]
 }
 
 export async function exportWarehouseToExcel(ingredients: any[], summary: any, lowStock: any[], outOfStock: any[], batches: any[] = []) {
+  await requireModule("reports");
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Warehouse");
 
