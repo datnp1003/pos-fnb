@@ -194,6 +194,9 @@ export async function openCashRegister(data: {
   shiftId?: string;
 }) {
   const user = await requireModule("cash");
+  // One open register per user: checkout links cash payments to it.
+  const alreadyOpen = await db.cashRegister.findFirst({ where: { userId: user.id, status: "OPEN" }, select: { id: true } });
+  if (alreadyOpen) throw new Error("You already have an open cash register");
   const register = await db.cashRegister.create({
     data: {
       openingBalance: data.openingBalance,
@@ -215,13 +218,18 @@ export async function closeCashRegister(registerId: string, data: {
     include: { transactions: true },
   });
   if (!register) throw new Error("Cash register not found");
+  if (register.status !== "OPEN") throw new Error("Cash register is already closed");
 
   // Calculate expected balance
   const pettyIncome = register.transactions.filter(t => t.type === "INCOME").reduce((s, t) => s + t.amount, 0);
   const pettyExpense = register.transactions.filter(t => t.type === "EXPENSE").reduce((s, t) => s + t.amount, 0);
 
-  // Get sales revenue during this shift
-  const salesRevenue = 0; // TODO: calculate from orders in shift time
+  // Cash taken in through sales on this register (linked at checkout).
+  const sales = await db.payment.aggregate({
+    _sum: { amount: true },
+    where: { cashRegisterId: registerId, method: "CASH", status: "COMPLETED" },
+  });
+  const salesRevenue = sales._sum.amount ?? 0;
 
   const expectedBalance = register.openingBalance + salesRevenue + pettyIncome - pettyExpense;
   const discrepancy = data.closingBalance - expectedBalance;

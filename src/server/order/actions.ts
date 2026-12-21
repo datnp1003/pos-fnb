@@ -350,9 +350,18 @@ export async function checkoutOrder(orderId: string, payments: { method: string;
     });
     if (closed.count !== 1) throw new CheckoutError("Order was already paid or closed");
 
+    // Cash goes into the drawer of the register the paying user has open, so
+    // that register's closing counts it (and no other register does).
+    const register = toRecord.some(p => p.method === "CASH")
+      ? await tx.cashRegister.findFirst({ where: { userId: user.id, status: "OPEN" }, select: { id: true } })
+      : null;
+
     for (const p of toRecord) {
       await tx.payment.create({
-        data: { orderId, method: p.method, amount: p.amount, reference: p.reference, status: "COMPLETED", paidAt },
+        data: {
+          orderId, method: p.method, amount: p.amount, reference: p.reference, status: "COMPLETED", paidAt,
+          cashRegisterId: p.method === "CASH" ? register?.id ?? null : null,
+        },
       });
     }
 

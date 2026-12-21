@@ -5,6 +5,7 @@ const { authMock, db, tx } = vi.hoisted(() => {
     order: { updateMany: vi.fn() },
     payment: { create: vi.fn() },
     cashFlow: { create: vi.fn() },
+    cashRegister: { findFirst: vi.fn() },
   };
   return {
     authMock: vi.fn(),
@@ -52,6 +53,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.order.findUnique.mockResolvedValue(openOrder);
   tx.order.updateMany.mockResolvedValue({ count: 1 });
+  tx.cashRegister.findFirst.mockResolvedValue(null);
 });
 
 describe("normalizeCheckoutPayments", () => {
@@ -114,7 +116,7 @@ describe("checkoutOrder", () => {
       data: expect.objectContaining({ status: "PAID", userId: "cashier-id" }),
     });
     expect(tx.payment.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ orderId: "order-1", method: "CASH", amount: 450000, status: "COMPLETED" }),
+      data: expect.objectContaining({ orderId: "order-1", method: "CASH", amount: 450000, status: "COMPLETED", cashRegisterId: null }),
     });
     expect(tx.cashFlow.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ amount: 450000, referenceId: "order-1", userId: "cashier-id" }),
@@ -140,5 +142,18 @@ describe("checkoutOrder", () => {
     signInAs("cashier");
     await expect(checkoutOrder("order-1", [{ method: "CASH", amount: 400000 }])).rejects.toThrow("do not cover");
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("links cash payments to the paying user's open register, not other payment methods", async () => {
+    signInAs("cashier");
+    tx.cashRegister.findFirst.mockResolvedValue({ id: "register-A" });
+    await checkoutOrder("order-1", [{ method: "BANK_TRANSFER", amount: 150000 }, { method: "CASH", amount: 300000 }]);
+
+    expect(tx.cashRegister.findFirst).toHaveBeenCalledWith({
+      where: { userId: "cashier-id", status: "OPEN" },
+      select: { id: true },
+    });
+    expect(tx.payment.create).toHaveBeenCalledWith({ data: expect.objectContaining({ method: "BANK_TRANSFER", cashRegisterId: null }) });
+    expect(tx.payment.create).toHaveBeenCalledWith({ data: expect.objectContaining({ method: "CASH", cashRegisterId: "register-A" }) });
   });
 });

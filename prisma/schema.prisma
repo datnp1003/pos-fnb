@@ -414,7 +414,13 @@ model Payment {
   reference String?
   status    String    @default("PENDING")
   paidAt    DateTime?
+  // Register that received this payment (cash payments only), used to compute
+  // the expected balance when the register is closed.
+  cashRegisterId String?
+  cashRegister   CashRegister? @relation(fields: [cashRegisterId], references: [id], onDelete: SetNull)
   createdAt DateTime  @default(now())
+
+  @@index([cashRegisterId])
 }
 
 model PaymentMethod {
@@ -590,6 +596,7 @@ model CashRegister {
   closedAt        DateTime?
   status          String             @default("OPEN")
   transactions    PettyTransaction[]
+  payments        Payment[]
   createdAt       DateTime           @default(now())
 }
 

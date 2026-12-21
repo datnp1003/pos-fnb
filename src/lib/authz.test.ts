@@ -5,6 +5,8 @@ const { authMock, db } = vi.hoisted(() => {
   const model = () => ({
     findMany: vi.fn(),
     findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    aggregate: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -162,7 +164,8 @@ describe("server actions enforce authorization at the boundary", () => {
       data: { type: "EXPENSE", categoryId: "cat-1", amount: 5, userId: "cashier-id" },
     });
 
-    db.cashRegister.findUnique.mockResolvedValue({ id: "register-1", openingBalance: 100, transactions: [] });
+    db.cashRegister.findUnique.mockResolvedValue({ id: "register-1", status: "OPEN", openingBalance: 100, transactions: [] });
+    db.payment.aggregate.mockResolvedValue({ _sum: { amount: null } });
     await closeCashRegister("register-1", { closingBalance: 100 });
     expect(db.cashRegister.update).toHaveBeenCalledWith({
       where: { id: "register-1" },
