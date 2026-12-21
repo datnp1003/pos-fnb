@@ -742,7 +742,13 @@ export function OrderClient({ areas, categories }: { areas: Area[]; categories: 
   function handleCheckout() { if (!orderDetail) return; setPaymentAmount(orderDetail.totalAmount.toString()); setCheckoutDialog(true); }
   function confirmCheckout() {
     start(async () => {
-      await checkoutOrder(activeOrderId!, [{ method: paymentMethod, amount: parseFloat(paymentAmount) }]);
+      try {
+        await checkoutOrder(activeOrderId!, [{ method: paymentMethod, amount: parseFloat(paymentAmount) }]);
+      } catch {
+        // e.g. amount below the total, order already paid, or no permission
+        toast.error(t.common.error);
+        return;
+      }
       toast.success(t.order.checkoutSuccess);
       setCheckoutDialog(false);
       if (bt.connected) await handlePrintBluetooth(activeOrderId!, "BILL");

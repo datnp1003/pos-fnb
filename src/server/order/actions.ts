@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { autoDeductStockForOrder } from "@/server/recipe/actions";
 import { isSystemModuleEnabled } from "@/server/settings/actions";
-import { requireModule } from "@/lib/authz";
+import { requireModule, requireWrite } from "@/lib/authz";
+import { CheckoutError, normalizeCheckoutPayments, PAYABLE_ORDER_STATUSES } from "./checkout";
 
 // ============ TABLE VIEW ============
 
@@ -326,37 +327,51 @@ export async function printTempBill(orderId: string) {
 
 // ============ FINAL BILL + PAYMENT ============
 
-export async function checkoutOrder(orderId: string, payments: { method: string; amount: number; reference?: string }[], userId?: string) {
-  await requireModule("order");
-  const order = await getOrder(orderId);
-  if (!order) throw new Error("Order not found");
-
-  for (const p of payments) {
-    await db.payment.create({
-      data: { orderId, method: p.method, amount: p.amount, reference: p.reference, status: "COMPLETED", paidAt: new Date() },
-    });
-  }
-
-  await db.order.update({
+export async function checkoutOrder(orderId: string, payments: { method: string; amount: number; reference?: string }[]) {
+  // Taking payment needs write access to payments or orders: the seeded
+  // Cashier ("order.*", "payments.*") can, the Waiter (open/add/send) cannot.
+  const user = await requireWrite("payments", "order");
+  const order = await db.order.findUnique({
     where: { id: orderId },
-    data: { status: "PAID", closedAt: new Date(), userId },
+    select: { id: true, status: true, type: true, totalAmount: true, orderNumber: true, orderNumberSuffix: true, table: { select: { areaId: true } } },
+  });
+  if (!order) throw new Error("Order not found");
+  if (!PAYABLE_ORDER_STATUSES.includes(order.status)) throw new CheckoutError(`Order is ${order.status} and cannot be paid`);
+
+  const toRecord = normalizeCheckoutPayments(order.totalAmount, payments);
+  const paidAt = new Date();
+
+  await db.$transaction(async (tx) => {
+    // Conditional status change: only one checkout can move the order to PAID,
+    // so a double submit or a concurrent checkout cannot add duplicate payments.
+    const closed = await tx.order.updateMany({
+      where: { id: orderId, status: { in: PAYABLE_ORDER_STATUSES } },
+      data: { status: "PAID", closedAt: paidAt, userId: user.id },
+    });
+    if (closed.count !== 1) throw new CheckoutError("Order was already paid or closed");
+
+    for (const p of toRecord) {
+      await tx.payment.create({
+        data: { orderId, method: p.method, amount: p.amount, reference: p.reference, status: "COMPLETED", paidAt },
+      });
+    }
+
+    if (order.type !== "COMP") {
+      await tx.cashFlow.create({
+        data: {
+          type: "INCOME",
+          categoryId: "inc-sales",
+          amount: order.totalAmount,
+          description: `Order #${String(order.orderNumber).padStart(8, "0")}${order.orderNumberSuffix ? "-" + order.orderNumberSuffix : ""}`,
+          referenceId: orderId,
+          userId: user.id,
+        },
+      });
+    }
   });
 
   if (await isSystemModuleEnabled("inventory")) {
     try { await autoDeductStockForOrder(orderId); } catch (e) { console.error("Stock deduction error:", e); }
-  }
-
-  if (order.type !== "COMP") {
-    await db.cashFlow.create({
-      data: {
-        type: "INCOME",
-        categoryId: "inc-sales",
-        amount: order.totalAmount,
-        description: `Order #${String(order.orderNumber).padStart(8, "0")}${order.orderNumberSuffix ? "-" + order.orderNumberSuffix : ""}`,
-        referenceId: orderId,
-        userId: userId || null,
-      },
-    });
   }
 
   try { await printOrderTicket(orderId, order.table.areaId, "BILL"); } catch (e) { console.error("Print error:", e); }
