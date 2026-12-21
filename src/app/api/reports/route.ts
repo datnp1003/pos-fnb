@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authErrorStatus } from "@/lib/authz";
 import { getInvoiceReport, getSoldItemsReport, getRevenueReport, getIngredientReport, getWarehouseReport } from "@/server/reports/actions";
 import { exportInvoicesToExcel, exportSoldItemsToExcel, exportRevenueToExcel, exportIngredientsToExcel, exportWarehouseToExcel } from "@/server/reports/excel";
 
@@ -57,6 +58,8 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (error) {
+    const status = authErrorStatus(error);
+    if (status) return NextResponse.json({ error: "Forbidden" }, { status });
     console.error("Export error:", error);
     return NextResponse.json({ error: "Failed to generate report" }, { status: 500 });
   }
