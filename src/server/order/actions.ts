@@ -4,10 +4,12 @@ import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { autoDeductStockForOrder } from "@/server/recipe/actions";
 import { isSystemModuleEnabled } from "@/server/settings/actions";
+import { requireModule } from "@/lib/authz";
 
 // ============ TABLE VIEW ============
 
 export async function getAreasWithTables() {
+  await requireModule("order");
   return db.area.findMany({
     include: {
       tables: {
@@ -27,12 +29,14 @@ export async function getAreasWithTables() {
 }
 
 export async function getActiveAreasWithTables() {
+  await requireModule("order");
   return getAreasWithTables();
 }
 
 // ============ UPDATE GUEST COUNT ============
 
 export async function updateOrderGuest(orderId: string, guestCount: number) {
+  await requireModule("order");
   await db.order.update({ where: { id: orderId }, data: { guestCount } });
   revalidatePath("/order");
 }
@@ -40,6 +44,7 @@ export async function updateOrderGuest(orderId: string, guestCount: number) {
 // ============ KARAOKE REFRESH ============
 
 export async function refreshKaraokeTime(orderId: string) {
+  await requireModule("order");
   await recalcOrder(orderId);
   revalidatePath("/order");
 }
@@ -47,6 +52,7 @@ export async function refreshKaraokeTime(orderId: string) {
 // ============ ORDER CRUD ============
 
 export async function openTable(tableId: string, guestCount: number = 1, orderType: "NORMAL" | "COMP" = "NORMAL") {
+  await requireModule("order");
   const existing = await db.order.findFirst({
     where: { tableId, status: { in: ["OPEN", "SENT"] } },
   });
@@ -89,6 +95,7 @@ export async function openTable(tableId: string, guestCount: number = 1, orderTy
 }
 
 export async function getOrder(orderId: string) {
+  await requireModule("order");
   return db.order.findUnique({
     where: { id: orderId },
     include: {
@@ -110,6 +117,7 @@ export async function getOrder(orderId: string) {
 // ============ ORDER ITEMS ============
 
 export async function addItem(orderId: string, productId: string, quantity: number = 1, toppings?: { toppingId: string; price: number }[]) {
+  await requireModule("order");
   const product = await db.product.findUnique({ where: { id: productId } });
   if (!product) throw new Error("Product not found");
 
@@ -132,6 +140,7 @@ export async function addItem(orderId: string, productId: string, quantity: numb
 }
 
 export async function updateItemQuantity(itemId: string, quantity: number) {
+  await requireModule("order");
   await db.orderItem.update({ where: { id: itemId }, data: { quantity } });
   const item = await db.orderItem.findUnique({ where: { id: itemId } });
   if (item) await recalcOrder(item.orderId);
@@ -139,6 +148,7 @@ export async function updateItemQuantity(itemId: string, quantity: number) {
 }
 
 export async function removeItem(itemId: string) {
+  await requireModule("order");
   const item = await db.orderItem.findUnique({ where: { id: itemId } });
   if (!item) return;
   await db.orderItem.delete({ where: { id: itemId } });
@@ -147,6 +157,7 @@ export async function removeItem(itemId: string) {
 }
 
 export async function cancelItem(itemId: string, userId: string, note?: string) {
+  await requireModule("order");
   const existing = await db.orderItem.findUnique({ where: { id: itemId } });
   if (!existing) return;
   const item = await db.orderItem.update({
@@ -160,6 +171,7 @@ export async function cancelItem(itemId: string, userId: string, note?: string) 
 // ============ SEND ORDER ============
 
 export async function sendOrder(orderId: string, areaId: string) {
+  await requireModule("order");
   // Only send non-karaoke items to kitchen
   const karaokeSlugs = await db.product.findMany({
     where: { slug: { startsWith: "karaoke-" } },
@@ -180,6 +192,7 @@ export async function sendOrder(orderId: string, areaId: string) {
 // ============ MERGE / SPLIT ============
 
 export async function mergeTables(orderIds: string[], targetTableId: string) {
+  await requireModule("order");
   const targetOrder = await db.order.findFirst({
     where: { tableId: targetTableId, status: { in: ["OPEN", "SENT"] } },
   });
@@ -205,6 +218,7 @@ export async function mergeTables(orderIds: string[], targetTableId: string) {
 }
 
 export async function splitItems(orderId: string, itemIds: string[], newTableId: string) {
+  await requireModule("order");
   const originalOrder = await db.order.findUnique({
     where: { id: orderId },
     select: { orderNumber: true },
@@ -246,6 +260,7 @@ export async function splitItems(orderId: string, itemIds: string[], newTableId:
 }
 
 export async function splitItemsEvenly(orderId: string, itemIds: string[]) {
+  await requireModule("order");
   const originalOrder = await db.order.findUnique({
     where: { id: orderId },
     include: { table: { select: { areaId: true } } },
@@ -298,10 +313,12 @@ export async function splitItemsEvenly(orderId: string, itemIds: string[]) {
 // ============ TEMPORARY BILL ============
 
 export async function getTempBill(orderId: string) {
+  await requireModule("order");
   return getOrder(orderId);
 }
 
 export async function printTempBill(orderId: string) {
+  await requireModule("order");
   const order = await getOrder(orderId);
   if (!order) return;
   try { await printOrderTicket(orderId, order.table.areaId, "TEMP_BILL"); } catch (e) { console.error("Print error:", e); }
@@ -310,6 +327,7 @@ export async function printTempBill(orderId: string) {
 // ============ FINAL BILL + PAYMENT ============
 
 export async function checkoutOrder(orderId: string, payments: { method: string; amount: number; reference?: string }[], userId?: string) {
+  await requireModule("order");
   const order = await getOrder(orderId);
   if (!order) throw new Error("Order not found");
 
@@ -554,6 +572,7 @@ async function recalcOrder(orderId: string) {
 
 // ============ CATEGORIES & PRODUCTS FOR ORDER ============
 export async function getCategoriesWithProducts() {
+  await requireModule("order");
   return db.category.findMany({
     include: {
       products: {

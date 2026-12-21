@@ -3,9 +3,11 @@
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { consumeFifoStock } from "@/server/inventory/fifo";
+import { requireUser, requireWrite } from "@/lib/authz";
 
 // ============ GET RECIPE FOR A PRODUCT ============
 export async function getProductRecipe(productId: string) {
+  await requireUser();
   return db.ingredientRecipe.findMany({
     where: { productId },
     include: {
@@ -23,6 +25,7 @@ export async function addRecipeItem(data: {
   quantity: number;
   unitId?: string;
 }) {
+  await requireWrite("settings");
   // Check if already exists
   const existing = await db.ingredientRecipe.findFirst({
     where: {
@@ -58,6 +61,7 @@ export async function updateRecipeItem(id: string, data: {
   quantity?: number;
   unitId?: string;
 }) {
+  await requireWrite("settings");
   await db.ingredientRecipe.update({ where: { id }, data });
   const recipe = await db.ingredientRecipe.findUnique({ where: { id } });
   if (recipe) await recalcProductCost(recipe.productId);
@@ -66,6 +70,7 @@ export async function updateRecipeItem(id: string, data: {
 
 // ============ REMOVE RECIPE ITEM ============
 export async function removeRecipeItem(id: string) {
+  await requireWrite("settings");
   const recipe = await db.ingredientRecipe.findUnique({ where: { id } });
   if (!recipe) return;
   await db.ingredientRecipe.delete({ where: { id } });
@@ -75,6 +80,7 @@ export async function removeRecipeItem(id: string) {
 
 // ============ AUTO-DEDUCT STOCK WHEN SENDING ORDER ============
 export async function autoDeductStockForOrder(orderId: string) {
+  await requireUser();
   const order = await db.order.findUnique({
     where: { id: orderId },
     include: {

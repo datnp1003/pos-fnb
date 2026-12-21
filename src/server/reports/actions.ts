@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
+import { requireModule } from "@/lib/authz";
 
 // ======================== HELPERS ========================
 
@@ -60,6 +61,7 @@ function dateRangeByMode(mode: "day" | "week" | "month" | "year" | "custom", dat
 // ======================== 1. BÁO CÁO HÓA ĐƠN ========================
 
 export async function getInvoiceReport(mode: string, date?: string, startDate?: string, endDate?: string) {
+  await requireModule("reports");
   const { start, end } = dateRangeByMode(mode as any, date, startDate, endDate);
 
   const orders = await db.order.findMany({
@@ -115,6 +117,7 @@ export async function getInvoiceReport(mode: string, date?: string, startDate?: 
 // ======================== 2. BÁO CÁO HÀNG ĐÃ BÁN ========================
 
 export async function getSoldItemsReport(mode: string, date?: string, startDate?: string, endDate?: string) {
+  await requireModule("reports");
   const { start, end } = dateRangeByMode(mode as any, date, startDate, endDate);
 
   const items = await db.orderItem.findMany({
@@ -171,6 +174,7 @@ export async function getSoldItemsReport(mode: string, date?: string, startDate?
 // ======================== 3. BÁO CÁO DOANH THU ========================
 
 export async function getRevenueReport(mode: string, date?: string, startDate?: string, endDate?: string) {
+  await requireModule("reports");
   const { start, end } = dateRangeByMode(mode as any, date, startDate, endDate);
 
   const orders = await db.order.findMany({
@@ -272,6 +276,7 @@ export async function getRevenueReport(mode: string, date?: string, startDate?: 
 // ======================== 4. BÁO CÁO NGUYÊN LIỆU ========================
 
 export async function getIngredientReport(mode: string, date?: string, startDate?: string, endDate?: string) {
+  await requireModule("reports");
   const { start, end } = dateRangeByMode(mode as any, date, startDate, endDate);
 
   const [stockIns, stockOuts, ingredients] = await Promise.all([
@@ -336,6 +341,7 @@ export async function getIngredientReport(mode: string, date?: string, startDate
 // ======================== 5. BÁO CÁO KHO (TỒN KHO) ========================
 
 export async function getWarehouseReport() {
+  await requireModule("reports");
   const ingredients = await db.ingredient.findMany({
     include: {
       recipes: { include: { product: { select: { name: true } } } },
