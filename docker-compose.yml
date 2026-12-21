@@ -79,19 +79,6 @@ services:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
 
   # ---------------------------------------------------------------------------
-  # Cloudflare Tunnel (Acesso Público Seguro)
-  # ---------------------------------------------------------------------------
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: pos-fnb-tunnel
-    restart: unless-stopped
-    command: tunnel run
-    environment:
-      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
-    depends_on:
-      - app
-
-  # ---------------------------------------------------------------------------
   # Seed — Popula o banco com dados iniciais (roda só quando chamado)
   # Uso: docker compose --profile seed run --rm seed
   # ---------------------------------------------------------------------------
