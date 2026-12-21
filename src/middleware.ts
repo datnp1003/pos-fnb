@@ -17,7 +17,7 @@ export default auth((req) => {
   const { pathname } = req.nextUrl;
 
   // Allow public routes
-  if (pathname.startsWith("/login") || pathname.startsWith("/api/auth") || pathname.startsWith("/_next")) {
+  if (pathname.startsWith("/login") || pathname.startsWith("/api/auth") || pathname === "/api/health" || pathname.startsWith("/_next")) {
     return NextResponse.next();
   }
 
@@ -64,5 +64,5 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico|logo.png|banner.png|manifest.json).*)"],
+  matcher: ["/((?!api/auth|api/health|_next/static|_next/image|favicon.ico|logo.png|banner.png|manifest.json).*)"],
 };
