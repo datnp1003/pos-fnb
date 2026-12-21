@@ -94,7 +94,7 @@ describe("CashClient", () => {
     await user.type(within(dialog()).getByRole("spinbutton"), "250000");
     await user.click(dialogSaveButton("Mở quỹ"));
 
-    await waitFor(() => expect(openCashRegisterMock).toHaveBeenCalledWith({ openingBalance: 250000, userId: "admin" }));
+    await waitFor(() => expect(openCashRegisterMock).toHaveBeenCalledWith({ openingBalance: 250000 }));
   });
 
   it("renders open register totals, closes register, and shows register tab", async () => {
@@ -113,7 +113,7 @@ describe("CashClient", () => {
     await user.type(within(dialog()).getByRole("spinbutton"), "140000");
     await user.click(dialogSaveButton("Đóng quỹ"));
 
-    await waitFor(() => expect(closeCashRegisterMock).toHaveBeenCalledWith("register-1", { closingBalance: 140000, closedBy: "admin" }));
+    await waitFor(() => expect(closeCashRegisterMock).toHaveBeenCalledWith("register-1", { closingBalance: 140000 }));
   });
 
   it("creates normal cash flow and reports action errors", async () => {
@@ -132,7 +132,6 @@ describe("CashClient", () => {
       amount: 75000,
       description: "manual entry",
       type: "INCOME",
-      userId: "admin",
     }));
     await waitFor(() => expect(toastMock.error).toHaveBeenCalled());
   });
@@ -153,7 +152,6 @@ describe("CashClient", () => {
       amount: 12000,
       description: "ice",
       type: "EXPENSE",
-      userId: "admin",
     }));
 
     await user.click(screen.getByRole("tab", { name: "Tạm ứng" }));

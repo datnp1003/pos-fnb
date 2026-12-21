@@ -861,14 +861,12 @@ export function CashClient({
   function submitOpenRegister() {
     handleAction(openCashRegister, {
       openingBalance: Number.parseFloat(openingBalance) || 0,
-      userId: "admin",
     });
   }
 
   function submitCloseRegister() {
     handleAction(closeCashRegister, activeRegisterId, {
       closingBalance: Number.parseFloat(closingBalance) || 0,
-      closedBy: "admin",
     });
   }
 
@@ -876,7 +874,6 @@ export function CashClient({
     handleAction(createCashFlow, {
       ...flowForm,
       amount: Number.parseFloat(flowForm.amount),
-      userId: "admin",
     });
   }
 
@@ -885,7 +882,6 @@ export function CashClient({
       cashRegisterId: activeRegisterId,
       ...pettyForm,
       amount: Number.parseFloat(pettyForm.amount),
-      userId: "admin",
     });
   }
 

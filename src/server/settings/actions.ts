@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { makeCrud } from "./_crud";
+import { requireModule, requireUser, requireWrite } from "@/lib/authz";
 
 const addSortOrder = (data: Record<string, unknown>) => ({
   ...data,
@@ -21,6 +22,7 @@ const toppingCrud = makeCrud({ model: db.topping, path: "/settings/toppings", pr
 
 // ============ General Config ============
 export async function getGeneralConfig() {
+  await requireUser();
   return db.generalConfig.findFirst({ where: { id: "default" } });
 }
 
@@ -34,6 +36,7 @@ export async function updateGeneralConfig(data: {
   logoUrl?: string;
   currencyCode?: string;
 }) {
+  await requireWrite("settings");
   await db.generalConfig.upsert({
     where: { id: "default" },
     create: { ...data },
@@ -44,13 +47,16 @@ export async function updateGeneralConfig(data: {
 
 // ============ Users ============
 export async function getUsers() {
+  await requireModule("settings");
   return db.user.findMany({
     include: { role: true },
+    omit: { password: true },
     orderBy: { createdAt: "desc" },
   });
 }
 
 export async function getRoles() {
+  await requireModule("settings");
   return db.role.findMany({ orderBy: { createdAt: "asc" } });
 }
 
@@ -60,6 +66,7 @@ export async function createUser(data: {
   name: string;
   roleId: string;
 }) {
+  await requireWrite("settings");
   const { hash } = await import("bcryptjs");
   const hashed = await hash(data.password, 12);
   await db.user.create({ data: { ...data, password: hashed } });
@@ -71,6 +78,7 @@ export async function updateUser(id: string, data: {
   roleId?: string;
   password?: string;
 }) {
+  await requireWrite("settings");
   const update: Record<string, unknown> = { ...data };
   if (data.password) {
     const { hash } = await import("bcryptjs");
@@ -81,25 +89,30 @@ export async function updateUser(id: string, data: {
 }
 
 export async function deleteUser(id: string) {
+  await requireWrite("settings");
   await db.user.delete({ where: { id } });
   revalidatePath("/settings/users");
 }
 
 // ============ Roles ============
 export async function createRole(data: { name: string; permissions: string }) {
+  await requireWrite("settings");
   return roleCrud.create(data);
 }
 
 export async function updateRole(id: string, data: { name?: string; permissions?: string; scopes?: string }) {
+  await requireWrite("settings");
   return roleCrud.update(id, data);
 }
 
 export async function deleteRole(id: string) {
+  await requireWrite("settings");
   return roleCrud.remove(id);
 }
 
 // ============ Categories ============
 export async function getCategories() {
+  await requireUser();
   return db.category.findMany({
     include: { _count: { select: { products: true } } },
     orderBy: { sortOrder: "asc" },
@@ -107,56 +120,68 @@ export async function getCategories() {
 }
 
 export async function createCategory(data: { name: string; slug: string; sortOrder?: number; imageUrl?: string }) {
+  await requireWrite("settings");
   return categoryCrud.create(data);
 }
 
 export async function updateCategory(id: string, data: { name?: string; slug?: string; sortOrder?: number }) {
+  await requireWrite("settings");
   return categoryCrud.update(id, data);
 }
 
 export async function deleteCategory(id: string) {
+  await requireWrite("settings");
   return categoryCrud.remove(id);
 }
 
 // ============ VAT ============
 export async function getVats() {
+  await requireUser();
   return db.vat.findMany({ orderBy: { createdAt: "asc" } });
 }
 
 export async function upsertVat(id: string, data: { code: string; name: string; rate: number }) {
+  await requireWrite("settings");
   await db.vat.update({ where: { id }, data });
   revalidatePath("/settings/vat");
 }
 
 // ============ Excise Tax ============
 export async function getExciseTaxes() {
+  await requireUser();
   return db.exciseTax.findMany({ orderBy: { createdAt: "asc" } });
 }
 
 export async function upsertExciseTax(id: string, data: { code: string; name: string; rate: number }) {
+  await requireWrite("settings");
   await db.exciseTax.update({ where: { id }, data });
   revalidatePath("/settings/excise-tax");
 }
 
 // ============ Units ============
 export async function getUnits() {
+  await requireUser();
   return db.unit.findMany({ orderBy: { createdAt: "asc" } });
 }
 
 export async function createUnit(data: { name: string }) {
+  await requireWrite("settings");
   return unitCrud.create(data);
 }
 
 export async function updateUnit(id: string, data: { name: string }) {
+  await requireWrite("settings");
   return unitCrud.update(id, data);
 }
 
 export async function deleteUnit(id: string) {
+  await requireWrite("settings");
   return unitCrud.remove(id);
 }
 
 // ============ Areas ============
 export async function getAreas() {
+  await requireUser();
   return db.area.findMany({
     include: {
       tables: { orderBy: { name: "asc" } },
@@ -167,14 +192,17 @@ export async function getAreas() {
 }
 
 export async function createArea(data: { name: string; type: string; sortOrder?: number }) {
+  await requireWrite("settings");
   return areaCrud.create(data);
 }
 
 export async function updateArea(id: string, data: { name?: string; type?: string; sortOrder?: number }) {
+  await requireWrite("settings");
   return areaCrud.update(id, data);
 }
 
 export async function deleteArea(id: string) {
+  await requireWrite("settings");
   return areaCrud.remove(id);
 }
 
@@ -188,6 +216,7 @@ export async function createTable(data: {
   isKaraoke?: boolean;
   karaokePricingId?: string | null;
 }) {
+  await requireWrite("settings");
   await db.table.create({
     data: {
       name: data.name,
@@ -210,6 +239,7 @@ export async function updateTable(id: string, data: {
   isKaraoke?: boolean;
   karaokePricingId?: string | null;
 }) {
+  await requireWrite("settings");
   const clean: Record<string, unknown> = {};
   if (data.name !== undefined) clean.name = data.name;
   if (data.capacity !== undefined) clean.capacity = Number(data.capacity);
@@ -222,12 +252,14 @@ export async function updateTable(id: string, data: {
 }
 
 export async function deleteTable(id: string) {
+  await requireWrite("settings");
   await db.table.delete({ where: { id } });
   revalidatePath("/settings/areas");
 }
 
 // ============ Shifts ============
 export async function getShifts() {
+  await requireUser();
   return db.shift.findMany({
     include: { _count: { select: { assignments: true } } },
     orderBy: { createdAt: "asc" },
@@ -235,19 +267,23 @@ export async function getShifts() {
 }
 
 export async function createShift(data: { name: string; startTime: string; endTime: string }) {
+  await requireWrite("settings");
   return shiftCrud.create(data);
 }
 
 export async function updateShift(id: string, data: { name?: string; startTime?: string; endTime?: string }) {
+  await requireWrite("settings");
   return shiftCrud.update(id, data);
 }
 
 export async function deleteShift(id: string) {
+  await requireWrite("settings");
   return shiftCrud.remove(id);
 }
 
 // ============ Printers ============
 export async function getPrinters() {
+  await requireUser();
   return db.printer.findMany({
     include: { areas: { include: { area: true } }, printTemplates: true },
     orderBy: { createdAt: "asc" },
@@ -255,6 +291,7 @@ export async function getPrinters() {
 }
 
 export async function getPrinters_list() {
+  await requireUser();
   return db.printer.findMany({
     select: { id: true, name: true },
     orderBy: { createdAt: "asc" },
@@ -269,6 +306,7 @@ export async function createPrinter(data: {
   paperWidth?: number;
   areaIds?: string[];
 }) {
+  await requireWrite("settings");
   const { areaIds, ...printerData } = data;
   await db.printer.create({
     data: {
@@ -290,6 +328,7 @@ export async function updatePrinter(id: string, data: {
   isActive?: boolean;
   areaIds?: string[];
 }) {
+  await requireWrite("settings");
   const { areaIds, ...printerData } = data;
   if (areaIds) {
     await db.printerArea.deleteMany({ where: { printerId: id } });
@@ -300,38 +339,46 @@ export async function updatePrinter(id: string, data: {
 }
 
 export async function deletePrinter(id: string) {
+  await requireWrite("settings");
   await db.printer.delete({ where: { id } });
   revalidatePath("/settings/printers");
 }
 
 // ============ Payment Methods ============
 export async function getPaymentMethods() {
+  await requireUser();
   return db.paymentMethod.findMany({ orderBy: { sortOrder: "asc" } });
 }
 
 export async function createPaymentMethod(data: { name: string; code: string; sortOrder?: number }) {
+  await requireWrite("settings");
   return paymentMethodCrud.create(data);
 }
 
 export async function updatePaymentMethod(id: string, data: { name?: string; isActive?: boolean }) {
+  await requireWrite("settings");
   return paymentMethodCrud.update(id, data);
 }
 
 export async function deletePaymentMethod(id: string) {
+  await requireWrite("settings");
   return paymentMethodCrud.remove(id);
 }
 
 // ============ System Modules ============
 export async function getSystemModules() {
+  await requireUser();
   return db.systemModule.findMany();
 }
 
 export async function isSystemModuleEnabled(name: string) {
+  await requireUser();
   const mod = await db.systemModule.findUnique({ where: { name } });
   return mod?.enabled ?? false;
 }
 
 export async function toggleModule(id: string, enabled: boolean) {
+  await requireWrite("settings");
   await db.systemModule.update({ where: { id }, data: { enabled } });
   revalidatePath("/settings/modules");
   revalidateTag("system-modules", "max");
@@ -339,6 +386,7 @@ export async function toggleModule(id: string, enabled: boolean) {
 
 // ============ Karaoke Pricing ============
 export async function getKaraokePricings() {
+  await requireUser();
   return db.karaokePricing.findMany({
     include: { area: true },
     orderBy: { createdAt: "asc" },
@@ -346,6 +394,7 @@ export async function getKaraokePricings() {
 }
 
 export async function getAreas_list() {
+  await requireUser();
   return db.area.findMany({ orderBy: { sortOrder: "asc" } });
 }
 
@@ -359,22 +408,26 @@ export async function createKaraokePricing(data: {
   dayType?: string;
   timeUnit?: string;
 }) {
+  await requireWrite("settings");
   await db.karaokePricing.create({ data: { ...data, minHours: data.minHours ?? 1, dayType: data.dayType ?? "ALL", timeUnit: data.timeUnit ?? "HOUR" } });
   revalidatePath("/settings/karaoke");
 }
 
 export async function updateKaraokePricing(id: string, data: Record<string, unknown>) {
+  await requireWrite("settings");
   await db.karaokePricing.update({ where: { id }, data: data as Prisma.KaraokePricingUpdateInput });
   revalidatePath("/settings/karaoke");
 }
 
 export async function deleteKaraokePricing(id: string) {
+  await requireWrite("settings");
   await db.karaokePricing.delete({ where: { id } });
   revalidatePath("/settings/karaoke");
 }
 
 // ============ Products (basic list) ============
 export async function getProducts() {
+  await requireUser();
   return db.product.findMany({
     include: {
       category: true, vat: true, exciseTax: true, unit: true,
@@ -396,16 +449,19 @@ export async function createProduct(data: {
   isAvailable?: boolean;
   sortOrder?: number;
 }) {
+  await requireWrite("settings");
   await db.product.create({ data: { ...data, costPrice: data.costPrice ?? 0, sortOrder: data.sortOrder ?? 0 } });
   revalidatePath("/settings/products");
 }
 
 export async function updateProduct(id: string, data: Record<string, unknown>) {
+  await requireWrite("settings");
   await db.product.update({ where: { id }, data: data as Prisma.ProductUpdateInput });
   revalidatePath("/settings/products");
 }
 
 export async function deleteProduct(id: string) {
+  await requireWrite("settings");
   await db.product.delete({ where: { id } });
   revalidatePath("/settings/products");
 }
@@ -413,6 +469,7 @@ export async function deleteProduct(id: string) {
 // ============ Product-Topping Linking ============
 
 export async function getProductToppingGroups(productId: string) {
+  await requireUser();
   return db.productToppingGroup.findMany({
     where: { productId },
     include: { toppingGroup: true },
@@ -420,11 +477,13 @@ export async function getProductToppingGroups(productId: string) {
 }
 
 export async function linkProductToppingGroup(productId: string, toppingGroupId: string) {
+  await requireWrite("settings");
   await db.productToppingGroup.create({ data: { productId, toppingGroupId } });
   revalidatePath("/settings/products");
 }
 
 export async function unlinkProductToppingGroup(productId: string, toppingGroupId: string) {
+  await requireWrite("settings");
   await db.productToppingGroup.delete({
     where: { productId_toppingGroupId: { productId, toppingGroupId } },
   });
@@ -433,6 +492,7 @@ export async function unlinkProductToppingGroup(productId: string, toppingGroupI
 
 // ============ Ingredients ============
 export async function getIngredients() {
+  await requireUser();
   return db.ingredient.findMany({ orderBy: { name: "asc" } });
 }
 
@@ -446,6 +506,7 @@ export async function createIngredient(data: {
   minStock?: number;
   supplier?: string;
 }) {
+  await requireWrite("settings", "inventory");
   const factor = data.conversionFactor ?? 1;
   const price = data.purchasePrice ?? 0;
   await db.ingredient.create({
@@ -460,6 +521,7 @@ export async function createIngredient(data: {
 }
 
 export async function updateIngredient(id: string, data: Record<string, unknown>) {
+  await requireWrite("settings", "inventory");
   if (data.purchasePrice !== undefined || data.conversionFactor !== undefined) {
     const item = await db.ingredient.findUnique({ where: { id } });
     if (item) {
@@ -473,12 +535,14 @@ export async function updateIngredient(id: string, data: Record<string, unknown>
 }
 
 export async function deleteIngredient(id: string) {
+  await requireWrite("settings", "inventory");
   await db.ingredient.delete({ where: { id } });
   revalidatePath("/settings/ingredients");
 }
 
 // ============ Toppings ============
 export async function getToppingGroups() {
+  await requireUser();
   return db.toppingGroup.findMany({
     include: { toppings: { orderBy: { sortOrder: "asc" } }, _count: { select: { toppings: true } } },
     orderBy: { createdAt: "asc" },
@@ -486,31 +550,38 @@ export async function getToppingGroups() {
 }
 
 export async function createToppingGroup(data: { name: string; type: string }) {
+  await requireWrite("settings");
   return toppingGroupCrud.create(data);
 }
 
 export async function updateToppingGroup(id: string, data: { name?: string; type?: string }) {
+  await requireWrite("settings");
   return toppingGroupCrud.update(id, data);
 }
 
 export async function deleteToppingGroup(id: string) {
+  await requireWrite("settings");
   return toppingGroupCrud.remove(id);
 }
 
 export async function createTopping(data: { name: string; price: number; toppingGroupId: string; sortOrder?: number }) {
+  await requireWrite("settings");
   return toppingCrud.create(data);
 }
 
 export async function updateTopping(id: string, data: { name?: string; price?: number }) {
+  await requireWrite("settings");
   return toppingCrud.update(id, data);
 }
 
 export async function deleteTopping(id: string) {
+  await requireWrite("settings");
   return toppingCrud.remove(id);
 }
 
 // ============ Discounts ============
 export async function getDiscounts() {
+  await requireUser();
   return db.discount.findMany({ orderBy: { createdAt: "desc" } });
 }
 
@@ -528,6 +599,7 @@ export async function createDiscount(data: {
   categoryIds?: string;
   isActive?: boolean;
 }) {
+  await requireWrite("settings");
   await db.discount.create({
     data: {
       name: data.name,
@@ -548,17 +620,20 @@ export async function createDiscount(data: {
 }
 
 export async function updateDiscount(id: string, data: Record<string, unknown>) {
+  await requireWrite("settings");
   await db.discount.update({ where: { id }, data: data as Prisma.DiscountUpdateInput });
   revalidatePath("/settings/discounts");
 }
 
 export async function deleteDiscount(id: string) {
+  await requireWrite("settings");
   await db.discount.delete({ where: { id } });
   revalidatePath("/settings/discounts");
 }
 
 // ============ Service Charges ============
 export async function getServiceCharges() {
+  await requireUser();
   return db.serviceCharge.findMany({
     include: { area: true },
     orderBy: { createdAt: "desc" },
@@ -579,6 +654,7 @@ export async function createServiceCharge(data: {
   minGuestCount?: number;
   isActive?: boolean;
 }) {
+  await requireWrite("settings");
   await db.serviceCharge.create({
     data: {
       name: data.name,
@@ -599,17 +675,20 @@ export async function createServiceCharge(data: {
 }
 
 export async function updateServiceCharge(id: string, data: Record<string, unknown>) {
+  await requireWrite("settings");
   await db.serviceCharge.update({ where: { id }, data: data as Prisma.ServiceChargeUpdateInput });
   revalidatePath("/settings/service-charges");
 }
 
 export async function deleteServiceCharge(id: string) {
+  await requireWrite("settings");
   await db.serviceCharge.delete({ where: { id } });
   revalidatePath("/settings/service-charges");
 }
 
 // ============ Print Templates ============
 export async function getPrintTemplates() {
+  await requireUser();
   return db.printTemplate.findMany({
     include: { printer: true },
     orderBy: { createdAt: "asc" },
@@ -624,6 +703,7 @@ export async function createPrintTemplate(data: {
   config?: string;
   isDefault?: boolean;
 }) {
+  await requireWrite("settings");
   if (data.isDefault) {
     await db.printTemplate.updateMany({ where: { type: data.type }, data: { isDefault: false } });
   }
@@ -634,6 +714,7 @@ export async function createPrintTemplate(data: {
 }
 
 export async function updatePrintTemplate(id: string, data: Record<string, unknown>) {
+  await requireWrite("settings");
   if (data.isDefault) {
     const tpl = await db.printTemplate.findUnique({ where: { id } });
     if (tpl) await db.printTemplate.updateMany({ where: { type: tpl.type }, data: { isDefault: false } });
@@ -643,16 +724,19 @@ export async function updatePrintTemplate(id: string, data: Record<string, unkno
 }
 
 export async function deletePrintTemplate(id: string) {
+  await requireWrite("settings");
   await db.printTemplate.delete({ where: { id } });
   revalidatePath("/settings/print-templates");
 }
 
 // ============ Holidays ============
 export async function getHolidays() {
+  await requireUser();
   return db.holiday.findMany({ orderBy: { date: "asc" } });
 }
 
 export async function createHoliday(data: { name: string; date: string; recurring?: boolean }) {
+  await requireWrite("settings");
   await db.holiday.create({
     data: { name: data.name, date: new Date(data.date), recurring: data.recurring ?? true },
   });
@@ -660,6 +744,7 @@ export async function createHoliday(data: { name: string; date: string; recurrin
 }
 
 export async function updateHoliday(id: string, data: { name: string; date: string; recurring?: boolean }) {
+  await requireWrite("settings");
   await db.holiday.update({
     where: { id },
     data: { name: data.name, date: new Date(data.date), recurring: data.recurring ?? true },
@@ -668,22 +753,27 @@ export async function updateHoliday(id: string, data: { name: string; date: stri
 }
 
 export async function deleteHoliday(id: string) {
+  await requireWrite("settings");
   await db.holiday.delete({ where: { id } });
   revalidatePath("/settings/holidays");
 }
 
 // ============ Currencies ============
 export async function getCurrencies() {
+  await requireUser();
   return db.currency.findMany({ orderBy: { sortOrder: "asc" } });
 }
 export async function getDefaultCurrency() {
+  await requireUser();
   return db.currency.findFirst({ where: { isDefault: true } });
 }
 export async function createCurrency(data: { code: string; name: string; symbol: string; rate: number }) {
+  await requireWrite("settings");
   await db.currency.create({ data });
   revalidatePath("/settings/currencies");
 }
 export async function updateCurrency(id: string, data: { code?: string; name?: string; symbol?: string; rate?: number; isDefault?: boolean }) {
+  await requireWrite("settings");
   if (data.isDefault) {
     // Unset previous default
     await db.currency.updateMany({ where: { isDefault: true }, data: { isDefault: false } });
@@ -692,6 +782,7 @@ export async function updateCurrency(id: string, data: { code?: string; name?: s
   revalidatePath("/settings/currencies");
 }
 export async function deleteCurrency(id: string) {
+  await requireWrite("settings");
   await db.currency.delete({ where: { id } });
   revalidatePath("/settings/currencies");
 }

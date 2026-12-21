@@ -20,6 +20,19 @@ vi.mock("@/lib/db", () => ({
   db: prismaMock,
 }));
 
+// Server actions call auth() through @/lib/authz. The real NextAuth module
+// cannot load under jsdom, so default every test to a signed-in admin; tests
+// that exercise denial override it with vi.mocked(auth).mockResolvedValueOnce.
+vi.mock("@/lib/auth", () => ({
+  auth: vi.fn(async () => ({
+    user: { id: "test-user", username: "admin", role: "Admin", permissions: '["*"]', scopes: '["*"]' },
+    expires: "2099-01-01T00:00:00.000Z",
+  })),
+  handlers: {},
+  signIn: vi.fn(),
+  signOut: vi.fn(),
+}));
+
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),

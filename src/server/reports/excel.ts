@@ -1,6 +1,7 @@
 "use server";
 
 import ExcelJS from "exceljs";
+import { requireModule } from "@/lib/authz";
 
 function fmt(n: number) {
   return new Intl.NumberFormat("en-US").format(n || 0);
@@ -155,6 +156,7 @@ interface BatchRow {
 // ======================== EXPORT FUNCTIONS ========================
 
 export async function exportInvoicesToExcel(invoices: InvoiceRow[], summary: InvoiceSummary, dateFrom: string, dateTo: string) {
+  await requireModule("reports");
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Invoices");
 
@@ -210,6 +212,7 @@ export async function exportInvoicesToExcel(invoices: InvoiceRow[], summary: Inv
 }
 
 export async function exportSoldItemsToExcel(items: SoldItemRow[], byProduct: SoldByProduct[], summary: SoldSummary, dateFrom: string, dateTo: string) {
+  await requireModule("reports");
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Sold Items");
 
@@ -258,6 +261,7 @@ export async function exportSoldItemsToExcel(items: SoldItemRow[], byProduct: So
 }
 
 export async function exportRevenueToExcel(days: RevenueDay[], summary: RevenueSummary, expensesByCategory: Money, incomeByCategory: Money, dateFrom: string, dateTo: string) {
+  await requireModule("reports");
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Revenue");
 
@@ -328,6 +332,7 @@ export async function exportRevenueToExcel(days: RevenueDay[], summary: RevenueS
 }
 
 export async function exportIngredientsToExcel(stockIns: StockInRow[], stockOuts: StockOutRow[], stockInSummary: StockInSummary, stockOutSummary: StockOutSummary, ingredients: IngredientRow[], dateFrom: string, dateTo: string) {
+  await requireModule("reports");
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Ingredients");
 
@@ -427,6 +432,7 @@ export async function exportIngredientsToExcel(stockIns: StockInRow[], stockOuts
 }
 
 export async function exportWarehouseToExcel(ingredients: IngredientRow[], summary: WarehouseSummary, lowStock: LowStockRow[], outOfStock: LowStockRow[], batches: BatchRow[] = []) {
+  await requireModule("reports");
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Warehouse");
 

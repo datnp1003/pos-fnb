@@ -12,6 +12,16 @@ vi.mock("next/cache", () => ({
   unstable_cache: vi.fn((fn: unknown) => fn),
 }));
 
+// Server actions authorize through @/lib/authz → auth(), which needs a Next.js
+// request. Run as a signed-in admin; the authorization rules themselves are
+// unit-tested in src/lib/authz.test.ts.
+vi.mock("@/lib/auth", () => ({
+  auth: vi.fn(async () => ({
+    user: { id: "integration-admin", username: "admin", role: "Admin", permissions: '["*"]', scopes: '["*"]' },
+    expires: "2099-01-01T00:00:00.000Z",
+  })),
+}));
+
 // Printing reaches a TCP/Bluetooth printer — not available in CI. Stub it.
 vi.mock("@/server/reports/print-actions", () => ({
   createPrintJob: vi.fn(async () => ({ success: true, jobId: "test-print-job" })),

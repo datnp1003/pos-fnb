@@ -1,5 +1,3 @@
-"use server";
-
 import { db } from "@/lib/db";
 
 // ============ Audit Log ============

@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 import * as net from "node:net";
+import { requireModule, requireUser } from "@/lib/authz";
 
 function fmt(n: number) {
   return new Intl.NumberFormat("vi-VN").format(n || 0);
@@ -269,7 +270,9 @@ export async function createPrintJob(params: {
   type: "ORDER" | "TEMP_BILL" | "BILL";
   userId?: string;
 }): Promise<{ success: boolean; jobId?: string; content?: string; error?: string }> {
-  const { orderId, type, userId } = params;
+  const user = await requireUser();
+  const { orderId, type } = params;
+  const userId = params.userId ?? user.id;
 
   // Get order + area
   const order = await db.order.findUnique({
@@ -352,6 +355,7 @@ export async function createPrintJob(params: {
 // ======================== GET PRINT JOBS ========================
 
 export async function getPrintJobs(date?: string, type?: string) {
+  await requireModule("reports", "settings");
   const where: Prisma.PrintJobWhereInput = {};
   if (date) {
     const start = new Date(date);
@@ -376,6 +380,7 @@ export async function getPrintJobs(date?: string, type?: string) {
 }
 
 export async function getPrintJobStats() {
+  await requireModule("reports", "settings");
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 

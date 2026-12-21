@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
+import { requireModule } from "@/lib/authz";
 
 function getOrderLabel(status: string, tableName: string): string {
   if (status === "PAID") return `Table ${tableName} checkout`;
@@ -15,6 +16,7 @@ function getOrderColor(status: string): string {
 }
 
 export async function getDashboardStats() {
+  await requireModule("dashboard");
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const tomorrow = new Date(today.getTime() + 86400000);

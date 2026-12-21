@@ -149,49 +149,95 @@ describe("inventory server actions", () => {
     });
   });
 
-  it("closes cash register with computed expected balance and discrepancy", async () => {
+  it("closes cash register counting cash sales made while it was open", async () => {
+    const openingAt = new Date("2026-06-16T08:00:00Z");
     prismaMock.cashRegister.findUnique.mockResolvedValue({
       id: "register-1",
+      status: "OPEN",
+      openingAt,
       openingBalance: 100,
       transactions: [
         { type: "INCOME", amount: 40 },
         { type: "EXPENSE", amount: 15 },
       ],
     });
+    prismaMock.payment.aggregate.mockResolvedValue({ _sum: { amount: 200 } });
     prismaMock.cashRegister.update.mockResolvedValue({ id: "register-1" });
 
-    await closeCashRegister("register-1", { closingBalance: 150, closedBy: "user-1" });
+    await closeCashRegister("register-1", { closingBalance: 330 });
 
+    // Only completed CASH payments of paid orders inside the register window count.
+    expect(prismaMock.payment.aggregate).toHaveBeenCalledWith({
+      _sum: { amount: true },
+      where: {
+        method: "CASH",
+        status: "COMPLETED",
+        paidAt: { gte: openingAt, lte: expect.any(Date) },
+        order: { status: "PAID" },
+      },
+    });
+    // expected = opening 100 + cash sales 200 + petty income 40 - petty expense 15
     expect(prismaMock.cashRegister.update).toHaveBeenCalledWith({
       where: { id: "register-1" },
       data: expect.objectContaining({
-        closingBalance: 150,
-        expectedBalance: 125,
-        discrepancy: 25,
-        closedBy: "user-1",
+        closingBalance: 330,
+        expectedBalance: 325,
+        discrepancy: 5,
+        closedBy: "test-user",
         status: "CLOSED",
       }),
     });
+  });
+
+  it("closes cash register with zero sales when no cash payments exist", async () => {
+    prismaMock.cashRegister.findUnique.mockResolvedValue({
+      id: "register-1",
+      status: "OPEN",
+      openingAt: new Date("2026-06-16T08:00:00Z"),
+      openingBalance: 100,
+      transactions: [],
+    });
+    prismaMock.payment.aggregate.mockResolvedValue({ _sum: { amount: null } });
+    prismaMock.cashRegister.update.mockResolvedValue({ id: "register-1" });
+
+    await closeCashRegister("register-1", { closingBalance: 90 });
+
+    expect(prismaMock.cashRegister.update).toHaveBeenCalledWith({
+      where: { id: "register-1" },
+      data: expect.objectContaining({ expectedBalance: 100, discrepancy: -10 }),
+    });
+  });
+
+  it("refuses to close a register that is already closed", async () => {
+    prismaMock.cashRegister.findUnique.mockResolvedValue({
+      id: "register-1",
+      status: "CLOSED",
+      openingAt: new Date("2026-06-16T08:00:00Z"),
+      openingBalance: 100,
+      transactions: [],
+    });
+
+    await expect(closeCashRegister("register-1", { closingBalance: 100 })).rejects.toThrow("already closed");
+    expect(prismaMock.cashRegister.update).not.toHaveBeenCalled();
   });
 
   it("opens cash register and creates petty transactions", async () => {
     prismaMock.cashRegister.create.mockResolvedValue({ id: "register-1" });
 
     await expect(
-      openCashRegister({ openingBalance: 100, userId: "user-1", shiftId: "shift-1" }),
+      openCashRegister({ openingBalance: 100, shiftId: "shift-1" }),
     ).resolves.toEqual({ id: "register-1" });
     await createPettyTransaction({
       cashRegisterId: "register-1",
       type: "EXPENSE",
       category: "Supplies",
       amount: 20,
-      userId: "user-1",
     });
 
     expect(prismaMock.cashRegister.create).toHaveBeenCalledWith({
       data: {
         openingBalance: 100,
-        userId: "user-1",
+        userId: "test-user",
         shiftId: "shift-1",
         status: "OPEN",
       },
@@ -202,7 +248,7 @@ describe("inventory server actions", () => {
         type: "EXPENSE",
         category: "Supplies",
         amount: 20,
-        userId: "user-1",
+        userId: "test-user",
       },
     });
     expect(revalidatePathMock).toHaveBeenCalledWith("/cash");
@@ -212,7 +258,7 @@ describe("inventory server actions", () => {
     prismaMock.cashRegister.findUnique.mockResolvedValue(null);
 
     await expect(
-      closeCashRegister("missing-register", { closingBalance: 0, closedBy: "user-1" }),
+      closeCashRegister("missing-register", { closingBalance: 0 }),
     ).rejects.toThrow("Cash register not found");
   });
 
@@ -239,7 +285,9 @@ describe("inventory server actions", () => {
       type: "INCOME",
       categoryId: "cat-1",
       amount: 10,
-      userId: "user-1",
+    });
+    expect(prismaMock.cashFlow.create).toHaveBeenLastCalledWith({
+      data: { type: "INCOME", categoryId: "cat-1", amount: 10, userId: "test-user" },
     });
     expect(revalidatePathMock).toHaveBeenCalledWith("/cash");
   });
