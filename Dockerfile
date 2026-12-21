@@ -41,23 +41,33 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # =============================================================================
-# Stage 3 — seeder (usado para rodar prisma/seed.ts com todas as dependências)
+# Stage 3 — migrator
+# Imagem de ferramentas com o Prisma CLI (versão travada pelo package-lock) e as
+# migrations versionadas. Roda `prisma migrate deploy` como job dedicado antes
+# do app subir (serviço `migrate` no docker-compose). Nunca usa `db push`.
 # =============================================================================
-FROM node:22-alpine AS seeder
+FROM node:22-alpine AS migrator
 
 RUN apk add --no-cache libc6-compat openssl
 
 WORKDIR /app
 
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/prisma        ./prisma
+COPY --from=builder /app/node_modules     ./node_modules
+COPY --from=builder /app/prisma           ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
-COPY --from=builder /app/package.json  ./package.json
+COPY --from=builder /app/package.json     ./package.json
 
-CMD ["npx", "tsx", "prisma/seed.ts"]
+CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
 # =============================================================================
-# Stage 4 — runner (imagem final)
+# Stage 4 — seeder (popula dados iniciais; tsx vem das devDependencies travadas)
+# =============================================================================
+FROM migrator AS seeder
+
+CMD ["node_modules/.bin/tsx", "prisma/seed.ts"]
+
+# =============================================================================
+# Stage 5 — runner (imagem final)
 # Copia apenas o output standalone, tornando a imagem mínima (~200 MB).
 # =============================================================================
 FROM node:22-alpine AS runner
@@ -80,18 +90,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static    ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public          ./public
 
-# Copia schema e migrations do Prisma para que prisma migrate deploy
-# possa ser executado dentro do container (via entrypoint ou job externo)
-COPY --from=builder --chown=nextjs:nodejs /app/prisma          ./prisma
-COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
-
-# Copia o entrypoint que roda migrate antes de iniciar o servidor
-COPY --from=builder --chown=nextjs:nodejs /app/docker-entrypoint.sh ./docker-entrypoint.sh
-RUN chmod +x ./docker-entrypoint.sh
-
 USER nextjs
 
 EXPOSE 3000
 
-# O entrypoint garante que as migrations rodem antes do servidor iniciar
-ENTRYPOINT ["./docker-entrypoint.sh"]
+# As migrations rodam no serviço `migrate` (stage migrator) antes deste
+# container subir; a imagem final contém apenas o servidor standalone.
+CMD ["node", "server.js"]

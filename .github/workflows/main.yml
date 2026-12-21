@@ -255,10 +255,12 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
-      - name: Apply schema and seed
+      - name: Apply migrations and seed
         run: |
-          npx prisma db push --accept-data-loss
-          npx tsx prisma/seed.ts
+          npx prisma migrate deploy
+          # Fail if schema.prisma has changes that no committed migration covers
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+          npx --no-install tsx prisma/seed.ts
 
       - name: Download standalone build
         uses: actions/download-artifact@v4
@@ -349,10 +351,10 @@ jobs:
         if: steps.cache-prisma.outputs.cache-hit != 'true'
         run: npx prisma generate
 
-      - name: Apply schema and seed
+      - name: Apply migrations and seed
         run: |
-          npx prisma db push --accept-data-loss
-          npx tsx prisma/seed.ts
+          npx prisma migrate deploy
+          npx --no-install tsx prisma/seed.ts
 
       - name: Install k6
         run: |
@@ -458,10 +460,10 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
-      - name: Apply schema and seed
+      - name: Apply migrations and seed
         run: |
-          npx prisma db push --accept-data-loss
-          npx tsx prisma/seed.ts
+          npx prisma migrate deploy
+          npx --no-install tsx prisma/seed.ts
 
       - name: Install k6 with browser support
         run: |

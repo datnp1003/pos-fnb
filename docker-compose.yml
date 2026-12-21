@@ -40,24 +40,43 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     env_file:
       - .env
     environment:
       NODE_ENV: production
       PORT: "3000"
-      # Constrói a DATABASE_URL a partir das variáveis individuais do Postgres
-      # Isso evita duplicar a senha em dois lugares do .env
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-posfnb}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-posfnb}?schema=public"
+      # URL completa vinda do .env (credenciais já URL-encoded, host `db`).
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
     ports:
       - "3000:3000"
     volumes:
       - app_uploads:/app/public/uploads
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      # GET /api/health → 200 quando o servidor está de pé e o Postgres responde
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 20s
+
+  # ---------------------------------------------------------------------------
+  # Migrations — job único que aplica prisma/migrations antes do app subir
+  # (`prisma migrate deploy`: só aplica migrations versionadas, nunca descarta dados)
+  # ---------------------------------------------------------------------------
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrator
+    container_name: pos-fnb-migrate
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
 
   # ---------------------------------------------------------------------------
   # Cloudflare Tunnel (Acesso Público Seguro)
@@ -85,10 +104,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     env_file:
       - .env
     environment:
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-posfnb}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-posfnb}?schema=public"
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
     profiles:
       - seed
 

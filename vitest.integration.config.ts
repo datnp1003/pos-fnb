@@ -7,7 +7,7 @@ import { resolve } from "path";
 //
 // Requires a seeded database. Locally:
 //   docker compose up -d db
-//   npx prisma db push && npx tsx prisma/seed.ts
+//   npx prisma migrate deploy && npx tsx prisma/seed.ts
 //   npm run test:integration:db
 export default defineConfig({
   test: {

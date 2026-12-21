@@ -125,10 +125,21 @@ cp .env.example .env.local
 ```
 
 ### 3. Database Setup
+Requires PostgreSQL and `DATABASE_URL` in your environment.
 ```bash
-npx prisma migrate dev --name init
-npx prisma db seed   # Creates default admin account + sample data
+npx prisma migrate deploy   # Apply the committed migrations
+npx prisma db seed          # Creates default admin account + sample data
 ```
+
+### Docker
+```bash
+cp .env.example .env   # set POSTGRES_PASSWORD and the matching DATABASE_URL (host `db`)
+docker compose up -d --build                 # db → migrate (prisma migrate deploy) → app
+docker compose --profile seed run --rm seed  # optional: sample data
+```
+Schema changes ship as migrations (`npx prisma migrate dev --name <change>`); the
+containers never run `prisma db push`. A database created earlier with `db push`
+must be baselined once: `npx prisma migrate resolve --applied 20261221000000_init_postgresql`.
 
 ### 4. Run
 ```bash
