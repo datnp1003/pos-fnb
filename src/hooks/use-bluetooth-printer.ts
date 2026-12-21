@@ -39,7 +39,8 @@ const [state, setState] = useState<BluetoothPrinterState>({
 
   useEffect(() => {
     if (!cachedDevice) return;
-    reconnect(cachedDevice);
+    // reconnect() handles its own errors (stored in state.error).
+    void reconnect(cachedDevice);
   }, []);
 
   async function reconnect(device: BTDevice) {

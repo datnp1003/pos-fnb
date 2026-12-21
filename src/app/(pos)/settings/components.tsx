@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Pencil, Trash2, Plus, Shield, ShoppingBag, ClipboardList, DollarSign, BarChart3, Settings2, LayoutDashboard, Tv, Music, Users, X, Check, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { runAction } from "@/lib/run-action";
 import { useI18n } from "@/i18n/context";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
 import { getUsers, getRoles, createUser, updateUser, deleteUser, createRole, updateRole, deleteRole } from "@/server/settings/actions";
@@ -199,7 +200,7 @@ export function UsersManager({ users, roles }: { readonly users: readonly User[]
                   <TableCell><Badge variant="outline">{u.role.name}</Badge></TableCell>
                   <TableCell className="text-right space-x-1">
                     <button className="p-1.5 rounded-lg hover:bg-gray-100" onClick={() => openEditUser(u)}><Pencil className="h-4 w-4 text-gray-500" /></button>
-                    <button className="p-1.5 rounded-lg hover:bg-red-50" onClick={() => { deleteUser(u.id); toast.success(t.common.success); }}><Trash2 className="h-4 w-4 text-red-500" /></button>
+                    <button className="p-1.5 rounded-lg hover:bg-red-50" onClick={() => { void runAction(() => deleteUser(u.id), { success: t.common.success, error: t.common.error }); }}><Trash2 className="h-4 w-4 text-red-500" /></button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -251,7 +252,7 @@ export function UsersManager({ users, roles }: { readonly users: readonly User[]
                       </div>
                       <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button className="p-1 rounded hover:bg-gray-100" onClick={(e) => { e.stopPropagation(); openEditRole(r); }}><Pencil className="h-3 w-3 text-gray-400" /></button>
-                        <button className="p-1 rounded hover:bg-red-50" onClick={(e) => { e.stopPropagation(); deleteRole(r.id); toast.success(t.common.success); }}><Trash2 className="h-3 w-3 text-red-400" /></button>
+                        <button className="p-1 rounded hover:bg-red-50" onClick={(e) => { e.stopPropagation(); void runAction(() => deleteRole(r.id), { success: t.common.success, error: t.common.error }); }}><Trash2 className="h-3 w-3 text-red-400" /></button>
                       </div>
                     </div>
                   </CardHeader>

@@ -139,4 +139,36 @@ describe("UsersManager", () => {
     await userEventSetup.click(within(viewerCard).getAllByRole("button")[1]);
     await waitFor(() => expect(deleteRoleMock).toHaveBeenCalledWith("role-2"));
   });
+
+  it("reports a failed delete instead of claiming success", async () => {
+    // e.g. the server action rejects with 403 for a role without settings write
+    deleteUserMock.mockRejectedValueOnce(new Error("Forbidden"));
+    deleteRoleMock.mockRejectedValueOnce(new Error("Forbidden"));
+    const userEventSetup = userEvent.setup();
+
+    renderManager();
+    const aliceRow = screen.getByText("Alice").closest("tr") as HTMLTableRowElement;
+    await userEventSetup.click(within(aliceRow).getAllByRole("button")[1]);
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledTimes(1));
+
+    await userEventSetup.click(screen.getByRole("tab", { name: /Vai trò/ }));
+    const viewerCard = screen.getByText("Viewer").closest(".group") as HTMLElement;
+    await userEventSetup.click(within(viewerCard).getAllByRole("button")[1]);
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledTimes(2));
+    expect(toastMock.success).not.toHaveBeenCalled();
+  });
+
+  it("confirms success only after the delete resolves", async () => {
+    let resolveDelete!: () => void;
+    deleteUserMock.mockImplementationOnce(() => new Promise<void>(r => { resolveDelete = r; }));
+    const userEventSetup = userEvent.setup();
+
+    renderManager();
+    const aliceRow = screen.getByText("Alice").closest("tr") as HTMLTableRowElement;
+    await userEventSetup.click(within(aliceRow).getAllByRole("button")[1]);
+    expect(toastMock.success).not.toHaveBeenCalled();
+
+    resolveDelete();
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledTimes(1));
+  });
 });

@@ -894,8 +894,8 @@ export function OrderClient({ areas, categories }: Readonly<{ areas: Area[]; cat
       setRefreshKey(k => k + 1); setToppingProduct(null);
     });
   }
-  function handleUpdateQty(itemId: string, qty: number) { updateItemQuantity(itemId, qty); setTimeout(() => setRefreshKey(k => k + 1), 200); }
-  function handleRemoveItem(itemId: string) { removeItem(itemId); setTimeout(() => setRefreshKey(k => k + 1), 200); }
+  function handleUpdateQty(itemId: string, qty: number) { start(async () => { await updateItemQuantity(itemId, qty); setRefreshKey(k => k + 1); }); }
+  function handleRemoveItem(itemId: string) { start(async () => { await removeItem(itemId); setRefreshKey(k => k + 1); }); }
   function handleCancelItem(itemId: string) { start(async () => { await cancelItem(itemId, "user"); setRefreshKey(k => k + 1); }); }
   async function handlePrintBluetooth(orderId: string, type: string) {
     try {
