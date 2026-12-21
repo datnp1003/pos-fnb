@@ -2,10 +2,12 @@
 
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { requireModule, requireWrite } from "@/lib/authz";
 
 // ========== SUPPLIER CRUD ==========
 
 export async function getSuppliers() {
+  await requireModule("inventory", "settings");
   return db.supplier.findMany({ orderBy: { name: "asc" } });
 }
 
@@ -17,6 +19,7 @@ export async function createSupplier(data: {
   address?: string;
   note?: string;
 }) {
+  await requireWrite("inventory", "settings");
   const supplier = await db.supplier.create({ data });
   revalidatePath("/settings");
   revalidatePath("/inventory");
@@ -31,6 +34,7 @@ export async function updateSupplier(id: string, data: {
   address?: string;
   note?: string;
 }) {
+  await requireWrite("inventory", "settings");
   const supplier = await db.supplier.update({ where: { id }, data });
   revalidatePath("/settings");
   revalidatePath("/inventory");
@@ -38,6 +42,7 @@ export async function updateSupplier(id: string, data: {
 }
 
 export async function deleteSupplier(id: string) {
+  await requireWrite("inventory", "settings");
   await db.supplier.delete({ where: { id } });
   revalidatePath("/settings");
   revalidatePath("/inventory");
@@ -46,6 +51,7 @@ export async function deleteSupplier(id: string) {
 // ========== AUTO-FILL ==========
 
 export async function getLastStockInBySupplier(supplierId: string) {
+  await requireModule("inventory", "settings");
   // Find the most recent stock-in for this supplier
   const lastStockIn = await db.stockIn.findFirst({
     where: { supplierId },
